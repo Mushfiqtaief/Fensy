@@ -1,0 +1,20 @@
+services:
+  fensy-backend:
+    container_name: fensy-backend
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - FENSY_DATA_DIR=/app/data
+      - FENSY_PUBLIC_BASE_URL=${FENSY_PUBLIC_BASE_URL:-http://localhost:8090}
+    ports:
+      - "8090:8090/tcp"
+      - "4244:4244/udp"
+    volumes:
+      - ./data:/app/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

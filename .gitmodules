@@ -1,0 +1,7 @@
+[submodule "core/Clash.Meta"]
+	path = core/Clash.Meta
+	url = https://github.com/Mushfiqtaief/Clash.Meta.git
+	branch = main
+[submodule "core/concord"]
+	path = core/concord
+	url = https://github.com/concord-net/concord.git

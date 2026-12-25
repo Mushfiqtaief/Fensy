@@ -1,0 +1,25 @@
+[package]
+name = "fensy_engine"
+version = "2.2.0"
+edition = "2021"
+
+[lib]
+name = "fensy_engine"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "fensy-cli"
+path = "src/bin/fensy_cli.rs"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+serde_yaml = "0.9"
+md-5 = "0.10"
+sha2 = "0.10"
+base64 = "0.22"
+flate2 = "1.0"
+ruzstd = "0.7"
+regex = "1.10"
+url = "2.5"
+ureq = { version = "2.10", features = ["json", "socks-proxy"] }

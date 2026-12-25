@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script src="/theme-init.js?v=3.0"></script>
+  <title>Fensy Control Plane</title>
+  <link rel="stylesheet" href="/style.css?v=3.0">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to content</a>
+
+  <!-- Authentication View -->
+  <section id="login-view" class="auth-shell" aria-label="Administrator sign in">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <svg class="brand-mark" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <rect width="28" height="28" rx="8" fill="currentColor"/>
+          <path d="M9 8.5h10v3H12.2v2.7h5.6v2.9h-5.6V20H9V8.5z" fill="var(--brand-glyph)"/>
+        </svg>
+        <span class="brand-name">Fensy</span>
+      </div>
+      <h1 class="auth-title">Sign in to Control Plane</h1>
+      <p class="auth-sub">Administrator access only.</p>
+
+      <form id="login-form" class="form-stack" novalidate>
+        <div class="field">
+          <label for="login-username">Username</label>
+          <input id="login-username" name="username" type="text" autocomplete="username" required autofocus placeholder="admin">
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required placeholder="••••••••">
+        </div>
+        <p id="login-error" class="form-error" role="alert" hidden></p>
+        <button id="login-submit" type="submit" class="btn btn-primary btn-block">Sign in</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Authenticated Application Shell -->
+  <div id="app-shell" class="app-shell" hidden>
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+    <aside id="sidebar" class="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-header">
+        <div class="brand-lockup">
+          <svg class="brand-mark" width="24" height="24" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <rect width="28" height="28" rx="8" fill="currentColor"/>
+            <path d="M9 8.5h10v3H12.2v2.7h5.6v2.9h-5.6V20H9V8.5z" fill="var(--brand-glyph)"/>
+          </svg>
+          <span class="brand-name">Fensy</span>
+        </div>
+        <button id="sidebar-close-btn" type="button" class="icon-btn mobile-only" aria-label="Close navigation">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <nav class="nav-list">
+        <button type="button" class="nav-item is-active" data-nav="overview" aria-current="page">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          <span class="nav-label">Overview</span>
+          <span id="nav-badge-live" class="nav-badge is-live" hidden>0</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="users">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span class="nav-label">Users</span>
+          <span id="nav-badge-users" class="nav-badge">0</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="access">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span class="nav-label">Access &amp; GeoIP</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="catalog">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+          <span class="nav-label">Catalog Engine</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="audit">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          <span class="nav-label">Audit Log</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="admin-pill">
+          <span class="admin-avatar" id="admin-avatar" aria-hidden="true">A</span>
+          <span class="admin-name" id="admin-username">admin</span>
+        </div>
+        <div class="sidebar-actions">
+          <button id="theme-toggle-btn" type="button" class="icon-btn" aria-label="Toggle color theme" title="Toggle color theme">
+            <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>
+          </button>
+          <button id="change-password-btn" type="button" class="icon-btn" aria-label="Change password" title="Change password">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+          </button>
+          <button id="logout-btn" type="button" class="icon-btn" aria-label="Sign out" title="Sign out">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="sidebar-open-btn" type="button" class="icon-btn mobile-only" aria-label="Open navigation">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+          </button>
+          <h1 id="view-title" class="page-title">Overview</h1>
+          <span id="sse-indicator" class="status-pill" data-state="connecting" aria-live="polite">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="sse-label">Connecting</span>
+          </span>
+        </div>
+
+        <div class="topbar-right">
+          <button id="cmd-trigger-btn" type="button" class="cmd-trigger" aria-label="Open command palette">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span class="cmd-trigger-text">Commands</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+          <div id="topbar-actions" class="topbar-actions"></div>
+        </div>
+      </header>
+
+      <main id="main-content" class="main-content">
+        <!-- VIEW 1: OVERVIEW -->
+        <section id="view-overview" class="view is-active" aria-label="Overview">
+          <div class="kpi-strip">
+            <div class="kpi-cell">
+              <span class="kpi-label">Live Users</span>
+              <span id="kpi-live-users" class="kpi-value tabular">0</span>
+            </div>
+            <div class="kpi-cell">
+              <span class="kpi-label">Connections</span>
+              <span id="kpi-live-conns" class="kpi-value tabular">0</span>
+            </div>
+            <div class="kpi-cell">
+              <span class="kpi-label">Accounts</span>
+              <span id="kpi-total-users" class="kpi-value tabular">0</span>
+              <span id="kpi-users-meta" class="kpi-meta tabular">0 active</span>
+            </div>
+            <div class="kpi-cell">
+              <span class="kpi-label">Active 24h</span>
+              <span id="kpi-active-24h" class="kpi-value tabular">0</span>
+              <span id="kpi-disabled-meta" class="kpi-meta tabular">0 disabled</span>
+            </div>
+          </div>
+
+          <div class="overview-grid">
+            <section class="panel telemetry-panel" aria-labelledby="telemetry-heading">
+              <div class="panel-header">
+                <h2 id="telemetry-heading" class="panel-title">Live Telemetry</h2>
+                <div class="telemetry-stats tabular">
+                  <span>Peak <strong id="telemetry-peak">0</strong></span>
+                  <span>Samples <strong id="telemetry-samples">0</strong></span>
+                </div>
+              </div>
+              <div class="chart-stage" id="telemetry-stage">
+                <svg id="telemetry-svg" class="telemetry-svg" viewBox="0 0 640 190" role="img" aria-label="Live users and connections over the last 60 minutes"></svg>
+                <div id="telemetry-tooltip" class="chart-tooltip tabular" hidden></div>
+                <div id="telemetry-empty" class="chart-empty" hidden>Recording live samples as clients connect.</div>
+              </div>
+            </section>
+
+            <section class="panel health-panel" aria-labelledby="health-heading">
+              <div class="panel-header">
+                <h2 id="health-heading" class="panel-title">System Health</h2>
+                <button id="broadcast-btn" type="button" class="btn btn-secondary btn-sm">Push Sync</button>
+              </div>
+              <dl class="health-list">
+                <div class="health-row">
+                  <dt>Uptime</dt>
+                  <dd id="health-uptime" class="tabular">—</dd>
+                </div>
+                <div class="health-row">
+                  <dt>Memory</dt>
+                  <dd id="health-memory" class="tabular">—</dd>
+                </div>
+                <div class="health-row">
+                  <dt>Goroutines</dt>
+                  <dd id="health-goroutines" class="tabular">—</dd>
+                </div>
+                <div class="health-row">
+                  <dt>Vault</dt>
+                  <dd id="health-vault" class="mono">—</dd>
+                </div>
+                <div class="health-row">
+                  <dt>Ledger</dt>
+                  <dd id="health-ledger" class="tabular">—</dd>
+                </div>
+                <div class="health-row">
+                  <dt>Plugins</dt>
+                  <dd id="health-plugins" class="tabular">—</dd>
+                </div>
+                <div class="health-row">
+                  <dt>Hosted DBs</dt>
+                  <dd id="health-dbs" class="tabular">—</dd>
+                </div>
+                <div class="health-row">
+                  <dt>GeoIP</dt>
+                  <dd id="health-geo">—</dd>
+                </div>
+              </dl>
+            </section>
+          </div>
+
+          <div class="overview-bottom">
+            <section class="panel" aria-labelledby="live-sessions-heading">
+              <div class="panel-header panel-header-wrap">
+                <h2 id="live-sessions-heading" class="panel-title">Active QUIC Sessions</h2>
+                <div class="inline-controls">
+                  <search>
+                    <input id="live-search" type="search" class="input input-sm" placeholder="Filter user, device, IP…" aria-label="Filter active sessions">
+                  </search>
+                  <select id="live-platform-filter" class="input input-sm" aria-label="Filter by platform">
+                    <option value="">All platforms</option>
+                    <option value="android">Android</option>
+                    <option value="windows">Windows</option>
+                    <option value="linux">Linux</option>
+                    <option value="macos">macOS</option>
+                  </select>
+                </div>
+              </div>
+              <div tabindex="0" role="region" aria-labelledby="live-sessions-heading" class="table-wrap">
+                <table id="live-table" class="data-table">
+                  <caption class="sr-only">Active QUIC client sessions</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" data-sort-col="username" data-type="string"><button type="button" class="sort-btn" aria-description="Sortable">User</button></th>
+                      <th scope="col" data-sort-col="device_name" data-type="string"><button type="button" class="sort-btn" aria-description="Sortable">Device</button></th>
+                      <th scope="col" data-sort-col="platform" data-type="string"><button type="button" class="sort-btn" aria-description="Sortable">Platform</button></th>
+                      <th scope="col" data-sort-col="remote_ip" data-type="string"><button type="button" class="sort-btn" aria-description="Sortable">IP</button></th>
+                      <th scope="col" data-sort-col="connected_at" data-type="number"><button type="button" class="sort-btn" aria-description="Sortable">Connected</button></th>
+                      <th scope="col" class="col-actions">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="live-tbody">
+                    <tr><td colspan="6" class="table-empty">No live client connections.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel" aria-labelledby="recent-activity-heading">
+              <div class="panel-header">
+                <h2 id="recent-activity-heading" class="panel-title">Recent Activity</h2>
+                <button id="recent-activity-all-btn" type="button" class="btn btn-ghost btn-sm">View all</button>
+              </div>
+              <ul id="recent-activity-list" class="activity-list">
+                <li class="activity-empty">No activity recorded yet.</li>
+              </ul>
+            </section>
+          </div>
+        </section>
+
+        <!-- VIEW 2: USERS -->
+        <section id="view-users" class="view" aria-label="Users" hidden>
+          <div id="credentials-banner" class="notice-banner" role="status" hidden>
+            <div class="notice-content">
+              <strong>Account created:</strong>
+              <span>User <code id="cred-username"></code> · Password <code id="cred-password"></code></span>
+            </div>
+            <div class="notice-actions">
+              <button id="cred-copy-btn" type="button" class="btn btn-secondary btn-sm">Copy</button>
+              <button id="cred-dismiss-btn" type="button" class="icon-btn" aria-label="Dismiss credentials banner">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="toolbar">
+              <div class="filter-tabs" role="tablist" aria-label="Filter accounts">
+                <button type="button" class="filter-tab is-active" data-user-filter="all">All <span id="uc-all" class="tab-count tabular">0</span></button>
+                <button type="button" class="filter-tab" data-user-filter="online">Online <span id="uc-online" class="tab-count tabular">0</span></button>
+                <button type="button" class="filter-tab" data-user-filter="auto">Auto <span id="uc-auto" class="tab-count tabular">0</span></button>
+                <button type="button" class="filter-tab" data-user-filter="disabled">Disabled <span id="uc-disabled" class="tab-count tabular">0</span></button>
+                <button type="button" class="filter-tab" data-user-filter="expiring">Expiring <span id="uc-expiring" class="tab-count tabular">0</span></button>
+              </div>
+              <div class="inline-controls">
+                <search>
+                  <input id="users-search" type="search" class="input input-sm" placeholder="Search users…" aria-label="Search users">
+                </search>
+                <button id="users-export-btn" type="button" class="btn btn-secondary btn-sm">Export CSV</button>
+                <button id="users-refresh-btn" type="button" class="btn btn-ghost btn-sm">Refresh</button>
+                <button id="users-new-btn" type="button" class="btn btn-primary btn-sm">New User</button>
+              </div>
+            </div>
+
+            <div id="bulk-bar" class="bulk-bar" hidden>
+              <span class="bulk-count tabular"><strong id="bulk-selected-count">0</strong> selected</span>
+              <div class="inline-controls">
+                <button type="button" class="btn btn-secondary btn-sm" data-bulk-action="enable">Enable</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-bulk-action="disable">Disable</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-bulk-action="revoke">Revoke</button>
+                <button type="button" class="btn btn-danger btn-sm" data-bulk-action="delete">Delete</button>
+                <button id="bulk-clear-btn" type="button" class="btn btn-ghost btn-sm">Clear</button>
+              </div>
+            </div>
+
+            <div tabindex="0" role="region" aria-label="User accounts table" class="table-wrap">
+              <table id="users-table" class="data-table">
+                <caption class="sr-only">User accounts</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-check"><input id="users-select-all" type="checkbox" aria-label="Select all visible users"></th>
+                    <th scope="col" data-sort-col="username" data-type="string"><button type="button" class="sort-btn" aria-description="Sortable">Account</button></th>
+                    <th scope="col" data-sort-col="status" data-type="string"><button type="button" class="sort-btn" aria-description="Sortable">Status</button></th>
+                    <th scope="col" data-sort-col="devices" data-type="number"><button type="button" class="sort-btn" aria-description="Sortable">Devices</button></th>
+                    <th scope="col" data-sort-col="last_seen" data-type="number"><button type="button" class="sort-btn" aria-description="Sortable">Last Seen</button></th>
+                    <th scope="col" data-sort-col="expires" data-type="number"><button type="button" class="sort-btn" aria-description="Sortable">Expires</button></th>
+                    <th scope="col" class="col-actions">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="users-tbody">
+                  <tr><td colspan="7" class="table-empty">Loading accounts…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: ACCESS & GEOIP -->
+        <section id="view-access" class="view" aria-label="Access rules and GeoIP" hidden>
+          <div class="access-grid">
+            <section class="panel" aria-labelledby="rules-heading">
+              <div class="panel-header">
+                <h2 id="rules-heading" class="panel-title">Auto-Login Rules</h2>
+                <span id="rules-count" class="panel-meta tabular">0 rules</span>
+              </div>
+
+              <form id="rule-add-form" class="inline-form">
+                <select id="rule-type" class="input input-sm" aria-label="Rule type">
+                  <option value="asn">ASN</option>
+                  <option value="ip_cidr">IP / CIDR</option>
+                  <option value="country">Country</option>
+                </select>
+                <input id="rule-value" type="text" class="input input-sm mono" placeholder="AS13335" aria-label="Rule value" required>
+                <input id="rule-label" type="text" class="input input-sm" placeholder="ISP or region note" aria-label="Rule label">
+                <button type="submit" class="btn btn-primary btn-sm">Add Rule</button>
+              </form>
+
+              <div tabindex="0" role="region" aria-labelledby="rules-heading" class="table-wrap">
+                <table class="data-table">
+                  <caption class="sr-only">IP, ASN, and country allow rules</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Type</th>
+                      <th scope="col">Value</th>
+                      <th scope="col">Label</th>
+                      <th scope="col">Status</th>
+                      <th scope="col" class="col-actions">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rules-tbody">
+                    <tr><td colspan="5" class="table-empty">No rules configured.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <div class="stack-col">
+              <section class="panel" aria-labelledby="tester-heading">
+                <h2 id="tester-heading" class="panel-title">IP Rule Tester</h2>
+                <form id="geo-test-form" class="tester-form">
+                  <input id="geo-test-ip" type="text" class="input input-sm mono" placeholder="103.108.140.1" aria-label="IP address to test">
+                  <button type="submit" class="btn btn-secondary btn-sm">Test</button>
+                </form>
+                <div id="geo-test-result" class="verdict-box" hidden></div>
+              </section>
+
+              <section class="panel" aria-labelledby="geo-heading">
+                <div class="panel-header">
+                  <h2 id="geo-heading" class="panel-title">Offline GeoIP MMDB</h2>
+                  <button id="geo-sync-btn" type="button" class="btn btn-primary btn-sm">Sync Now</button>
+                </div>
+                <dl class="health-list">
+                  <div class="health-row">
+                    <dt>Country DB</dt>
+                    <dd id="geo-country-status" class="tabular">—</dd>
+                  </div>
+                  <div class="health-row">
+                    <dt>ASN DB</dt>
+                    <dd id="geo-asn-status" class="tabular">—</dd>
+                  </div>
+                  <div class="health-row">
+                    <dt>Last Sync</dt>
+                    <dd id="geo-last-sync" class="tabular">—</dd>
+                  </div>
+                </dl>
+                <p id="geo-last-error" class="form-error" hidden></p>
+
+                <details class="disclosure">
+                  <summary>Auto-sync settings</summary>
+                  <form id="geo-settings-form" class="form-stack disclosure-body">
+                    <label class="checkbox-row">
+                      <input id="geo-auto-enabled" type="checkbox">
+                      <span>Enable automatic MMDB updates</span>
+                    </label>
+                    <div class="field">
+                      <label for="geo-interval">Interval (hours)</label>
+                      <input id="geo-interval" type="number" min="1" max="720" class="input input-sm tabular">
+                    </div>
+                    <div class="field">
+                      <label for="geo-country-url">Country MMDB URL</label>
+                      <input id="geo-country-url" type="url" class="input input-sm mono">
+                    </div>
+                    <div class="field">
+                      <label for="geo-asn-url">ASN MMDB URL</label>
+                      <input id="geo-asn-url" type="url" class="input input-sm mono">
+                    </div>
+                    <button type="submit" class="btn btn-secondary btn-sm">Save Settings</button>
+                  </form>
+                </details>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: CATALOG ENGINE -->
+        <section id="view-catalog" class="view" aria-label="Catalog Engine" hidden>
+          <div class="subtab-bar" role="tablist" aria-label="Catalog Engine sections">
+            <button type="button" class="subtab is-active" role="tab" aria-selected="true" data-catalog-tab="plugins">Plugins</button>
+            <button type="button" class="subtab" role="tab" aria-selected="false" data-catalog-tab="databases">Hosted Databases</button>
+            <button type="button" class="subtab" role="tab" aria-selected="false" data-catalog-tab="crawler">Automated Crawler</button>
+            <button type="button" class="subtab" role="tab" aria-selected="false" data-catalog-tab="concord">Concord Core</button>
+          </div>
+
+          <!-- Sub-tab: Plugins -->
+          <div id="catalog-plugins" class="catalog-pane is-active">
+            <div class="panel">
+              <div class="toolbar">
+                <div class="inline-controls">
+                  <search>
+                    <input id="plugins-search" type="search" class="input input-sm" placeholder="Filter plugins…" aria-label="Filter plugins">
+                  </search>
+                  <select id="plugins-cat-filter" class="input input-sm" aria-label="Filter by category">
+                    <option value="">All categories</option>
+                    <option value="MOVIE">Movie</option>
+                    <option value="LIVETV">Live TV</option>
+                  </select>
+                </div>
+                <div class="inline-controls">
+                  <button id="plugins-refresh-btn" type="button" class="btn btn-ghost btn-sm">Refresh</button>
+                  <button id="plugins-new-btn" type="button" class="btn btn-primary btn-sm">New Plugin</button>
+                </div>
+              </div>
+              <div tabindex="0" role="region" aria-label="Plugins table" class="table-wrap">
+                <table class="data-table">
+                  <caption class="sr-only">Declarative YAML plugins</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Plugin</th>
+                      <th scope="col">Category</th>
+                      <th scope="col">Version</th>
+                      <th scope="col">Order</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">SHA-256</th>
+                      <th scope="col" class="col-actions">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="plugins-tbody">
+                    <tr><td colspan="7" class="table-empty">No plugins configured.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-tab: Hosted Databases -->
+          <div id="catalog-databases" class="catalog-pane" hidden>
+            <div class="panel">
+              <form id="db-upload-form" class="upload-bar">
+                <label class="file-picker">
+                  <input id="db-file-input" type="file" accept=".db,.gz,.zst" required>
+                  <span id="db-file-label">Choose .db / .db.gz / .db.zst</span>
+                </label>
+                <input id="db-display-name" type="text" class="input input-sm" placeholder="Display label (optional)" aria-label="Database display label">
+                <button id="db-upload-btn" type="submit" class="btn btn-primary btn-sm">Upload</button>
+                <progress id="db-upload-progress" class="upload-progress" value="0" max="100" hidden></progress>
+              </form>
+
+              <div tabindex="0" role="region" aria-label="Hosted databases table" class="table-wrap">
+                <table class="data-table">
+                  <caption class="sr-only">Hosted catalog databases</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Database</th>
+                      <th scope="col">Linked Plugins</th>
+                      <th scope="col">Size</th>
+                      <th scope="col">SHA-256</th>
+                      <th scope="col">Updated</th>
+                      <th scope="col" class="col-actions">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="db-tbody">
+                    <tr><td colspan="6" class="table-empty">No hosted databases found.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-tab: Automated Crawler -->
+          <div id="catalog-crawler" class="catalog-pane" hidden>
+            <div class="panel">
+              <div class="panel-header panel-header-wrap">
+                <div class="crawler-head">
+                  <span id="crawler-stage-badge" class="badge">idle</span>
+                  <span id="crawler-progress-text" class="crawler-progress">Ready</span>
+                </div>
+                <div class="inline-controls">
+                  <button id="crawler-refresh-btn" type="button" class="btn btn-ghost btn-sm">Refresh</button>
+                  <button id="crawler-run-btn" type="button" class="btn btn-primary btn-sm">Run Crawl Now</button>
+                </div>
+              </div>
+
+              <ol id="crawler-pipeline" class="pipeline-steps" aria-label="Crawler pipeline stages">
+                <li data-stage="connecting">Proxy</li>
+                <li data-stage="crawling">Crawl</li>
+                <li data-stage="imdb">IMDb</li>
+                <li data-stage="compiling">Compile</li>
+                <li data-stage="compressing">Publish</li>
+              </ol>
+
+              <div class="mini-kpi-strip">
+                <div class="mini-kpi"><span>Items</span><strong id="cr-items" class="tabular">0</strong></div>
+                <div class="mini-kpi"><span>Categories</span><strong id="cr-cats" class="tabular">0</strong></div>
+                <div class="mini-kpi"><span>IMDb</span><strong id="cr-imdb" class="tabular">0</strong></div>
+                <div class="mini-kpi"><span>Duration</span><strong id="cr-duration" class="tabular">—</strong></div>
+                <div class="mini-kpi"><span>Size</span><strong id="cr-size" class="tabular">—</strong></div>
+                <div class="mini-kpi"><span>Next Run</span><strong id="cr-next" class="tabular">—</strong></div>
+              </div>
+
+              <div class="crawler-meta-row">
+                <span>Proxy: <code id="cr-proxy">—</code></span>
+                <span>Last Success: <span id="cr-last-success" class="tabular">—</span></span>
+              </div>
+
+              <p id="cr-error" class="form-error" hidden></p>
+
+              <div class="log-terminal-wrap">
+                <div class="log-terminal-bar">
+                  <span>Crawler Log</span>
+                  <button id="cr-copy-logs-btn" type="button" class="btn btn-ghost btn-sm">Copy Logs</button>
+                </div>
+                <pre id="cr-logs" class="log-terminal" tabindex="0" role="region" aria-label="Crawler log output"><code>No logs yet.</code></pre>
+              </div>
+
+              <details class="disclosure">
+                <summary>Crawler schedule &amp; source settings</summary>
+                <form id="crawler-settings-form" class="form-grid disclosure-body">
+                  <label class="checkbox-row span-full">
+                    <input id="cr-enabled" type="checkbox">
+                    <span>Enable scheduled background crawling</span>
+                  </label>
+                  <label class="checkbox-row span-full">
+                    <input id="cr-imdb-enabled" type="checkbox">
+                    <span>Enrich catalog with IMDb &amp; Cinemeta metadata</span>
+                  </label>
+                  <div class="field">
+                    <label for="cr-base-url">Source Base URL</label>
+                    <input id="cr-base-url" type="url" class="input input-sm mono">
+                  </div>
+                  <div class="field">
+                    <label for="cr-output">Output Filename</label>
+                    <input id="cr-output" type="text" class="input input-sm mono" placeholder="circleftp.db.gz">
+                  </div>
+                  <div class="field">
+                    <label for="cr-interval">Interval (hours)</label>
+                    <input id="cr-interval" type="number" min="1" max="168" class="input input-sm tabular">
+                  </div>
+                  <div class="field">
+                    <label for="cr-proxy-override">Proxy Override (optional)</label>
+                    <input id="cr-proxy-override" type="text" class="input input-sm mono" placeholder="socks5://host:port">
+                  </div>
+                  <div class="field">
+                    <label for="cr-max-pages">Max Pages / Category (0 = all)</label>
+                    <input id="cr-max-pages" type="number" min="0" class="input input-sm tabular">
+                  </div>
+                  <div class="field field-end">
+                    <button type="submit" class="btn btn-secondary btn-sm">Save Settings</button>
+                  </div>
+                </form>
+              </details>
+            </div>
+          </div>
+
+          <!-- Sub-tab: Concord Routing Core -->
+          <div id="catalog-concord" class="catalog-pane" hidden>
+            <div class="panel">
+              <div class="panel-header panel-header-wrap">
+                <div>
+                  <h2 class="panel-title">Concord Routing Core</h2>
+                  <p class="panel-meta mono" id="concord-meta">Version — · SHA-256 —</p>
+                </div>
+                <div class="inline-controls">
+                  <button id="concord-broadcast-btn" type="button" class="btn btn-secondary btn-sm">Broadcast Sync</button>
+                  <button id="concord-save-btn" type="button" class="btn btn-primary btn-sm">Save &amp; Push</button>
+                </div>
+              </div>
+              <textarea id="concord-editor" class="code-editor" spellcheck="false" aria-label="Concord routing YAML configuration" placeholder="# Paste Concord / Clash-compatible YAML profile here"></textarea>
+              <div class="editor-footer tabular">
+                <span id="concord-stats">0 lines · 0 B</span>
+                <span id="concord-updated">Never updated</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: AUDIT LOG -->
+        <section id="view-audit" class="view" aria-label="Audit Log" hidden>
+          <div class="panel">
+            <div class="toolbar">
+              <div class="filter-tabs" role="tablist" aria-label="Filter audit events">
+                <button type="button" class="filter-tab is-active" data-audit-filter="">All</button>
+                <button type="button" class="filter-tab" data-audit-filter="auth.">Auth</button>
+                <button type="button" class="filter-tab" data-audit-filter="user.">Users</button>
+                <button type="button" class="filter-tab" data-audit-filter="plugin.">Plugins</button>
+                <button type="button" class="filter-tab" data-audit-filter="db.">Databases</button>
+                <button type="button" class="filter-tab" data-audit-filter="access.">Access</button>
+                <button type="button" class="filter-tab" data-audit-filter="core.">Core</button>
+                <button type="button" class="filter-tab" data-audit-filter="crawler.">Crawler</button>
+              </div>
+              <div class="inline-controls">
+                <search>
+                  <input id="audit-search" type="search" class="input input-sm" placeholder="Search logs…" aria-label="Search audit logs">
+                </search>
+                <button id="audit-refresh-btn" type="button" class="btn btn-ghost btn-sm">Refresh</button>
+              </div>
+            </div>
+            <div tabindex="0" role="region" aria-label="Audit log table" class="table-wrap">
+              <table class="data-table">
+                <caption class="sr-only">Administrator and system audit log</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Time</th>
+                    <th scope="col">Actor</th>
+                    <th scope="col">Action</th>
+                    <th scope="col">Target</th>
+                    <th scope="col">Details</th>
+                    <th scope="col">IP</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-tbody">
+                  <tr><td colspan="6" class="table-empty">No audit events recorded.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: User Create / Edit -->
+  <dialog id="user-dialog" class="modal" closedby="any" aria-labelledby="user-dialog-title">
+    <form id="user-form" class="modal-surface" novalidate>
+      <div class="modal-header">
+        <h1 id="user-dialog-title" class="modal-title">New User</h1>
+        <button type="button" class="icon-btn" data-close-dialog aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body form-stack">
+        <div class="field">
+          <label for="u-username">Username</label>
+          <input id="u-username" type="text" class="input mono" required minlength="2" maxlength="64" placeholder="john_doe">
+        </div>
+        <div class="field">
+          <label for="u-display-name">Display Name</label>
+          <input id="u-display-name" type="text" class="input" placeholder="John Doe">
+        </div>
+        <div class="field">
+          <div class="label-row">
+            <label for="u-password">Password</label>
+            <button id="u-gen-pass-btn" type="button" class="link-btn">Generate</button>
+          </div>
+          <input id="u-password" type="text" class="input mono" autocomplete="new-password" placeholder="Leave blank to keep current">
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="u-max-devices">Max Devices</label>
+            <input id="u-max-devices" type="number" min="1" max="50" value="3" class="input tabular">
+          </div>
+          <div class="field">
+            <label for="u-expires">Expires (optional)</label>
+            <input id="u-expires" type="date" class="input tabular">
+          </div>
+        </div>
+        <div class="preset-row">
+          <button type="button" class="chip-btn" data-exp-days="7">+7d</button>
+          <button type="button" class="chip-btn" data-exp-days="30">+30d</button>
+          <button type="button" class="chip-btn" data-exp-days="90">+90d</button>
+          <button type="button" class="chip-btn" data-exp-days="0">Clear</button>
+        </div>
+        <div class="field">
+          <label for="u-note">Note</label>
+          <input id="u-note" type="text" class="input" placeholder="Plan or device note">
+        </div>
+        <p id="user-form-error" class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog>Cancel</button>
+        <button id="user-save-btn" type="submit" class="btn btn-primary">Save User</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: User Sessions Inspector -->
+  <dialog id="sessions-dialog" class="modal modal-wide" closedby="any" aria-labelledby="sessions-dialog-title">
+    <div class="modal-surface">
+      <div class="modal-header">
+        <div>
+          <h1 id="sessions-dialog-title" class="modal-title">Device Sessions</h1>
+          <p id="sessions-subtitle" class="panel-meta"></p>
+        </div>
+        <button type="button" class="icon-btn" data-close-dialog aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div tabindex="0" role="region" aria-label="User sessions" class="table-wrap">
+          <table class="data-table">
+            <caption class="sr-only">User device sessions</caption>
+            <thead>
+              <tr>
+                <th scope="col">Device</th>
+                <th scope="col">Platform</th>
+                <th scope="col">IP</th>
+                <th scope="col">Version</th>
+                <th scope="col">Last Seen</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody id="sessions-tbody">
+              <tr><td colspan="6" class="table-empty">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="sessions-revoke-all-btn" type="button" class="btn btn-danger">Revoke All Sessions</button>
+        <button type="button" class="btn btn-secondary" data-close-dialog>Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL: Plugin Create / Edit -->
+  <dialog id="plugin-dialog" class="modal modal-wide" closedby="any" aria-labelledby="plugin-dialog-title">
+    <form id="plugin-form" class="modal-surface" novalidate>
+      <div class="modal-header">
+        <h1 id="plugin-dialog-title" class="modal-title">New Plugin</h1>
+        <button type="button" class="icon-btn" data-close-dialog aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body form-stack">
+        <div class="form-row-3">
+          <div class="field">
+            <label for="p-category">Category</label>
+            <select id="p-category" class="input input-sm">
+              <option value="MOVIE">Movie</option>
+              <option value="LIVETV">Live TV</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="p-order">Sort Order</label>
+            <input id="p-order" type="number" value="0" class="input input-sm tabular">
+          </div>
+          <label class="checkbox-row field-end">
+            <input id="p-enabled" type="checkbox" checked>
+            <span>Enabled</span>
+          </label>
+        </div>
+
+        <div class="studio-helpers">
+          <button type="button" class="btn btn-secondary btn-sm" data-plugin-tpl="movie">Template: Movie JSON</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-plugin-tpl="livetv">Template: Live TV HTML</button>
+          <label class="btn btn-secondary btn-sm file-btn">
+            <input id="p-file-import" type="file" accept=".yaml,.yml">
+            <span>Import .yaml</span>
+          </label>
+          <select id="p-link-db-select" class="input input-sm" aria-label="Link hosted database">
+            <option value="">Link Hosted DB…</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="p-yaml">Manifest YAML</label>
+          <textarea id="p-yaml" class="code-editor code-editor-modal" spellcheck="false" placeholder="id: example.source&#10;name: Example Source&#10;version: 1.0.0&#10;category: MOVIE"></textarea>
+        </div>
+        <p id="plugin-form-error" class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog>Cancel</button>
+        <button id="plugin-save-btn" type="submit" class="btn btn-primary">Save Plugin</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: Rename / Edit Hosted Database -->
+  <dialog id="db-dialog" class="modal" closedby="any" aria-labelledby="db-dialog-title">
+    <form id="db-form" class="modal-surface" novalidate>
+      <div class="modal-header">
+        <h1 id="db-dialog-title" class="modal-title">Edit Database</h1>
+        <button type="button" class="icon-btn" data-close-dialog aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body form-stack">
+        <div class="field">
+          <label for="db-edit-filename">Filename</label>
+          <input id="db-edit-filename" type="text" class="input mono" required>
+        </div>
+        <div class="field">
+          <label for="db-edit-display">Display Name</label>
+          <input id="db-edit-display" type="text" class="input" placeholder="Primary Cinema Index">
+        </div>
+        <label class="checkbox-row">
+          <input id="db-edit-update-refs" type="checkbox" checked>
+          <span>Update linked plugin YAML and crawler output filename</span>
+        </label>
+        <p id="db-form-error" class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog>Cancel</button>
+        <button id="db-save-btn" type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: Edit Access Rule -->
+  <dialog id="rule-dialog" class="modal" closedby="any" aria-labelledby="rule-dialog-title">
+    <form id="rule-form" class="modal-surface" novalidate>
+      <div class="modal-header">
+        <h1 id="rule-dialog-title" class="modal-title">Edit Access Rule</h1>
+        <button type="button" class="icon-btn" data-close-dialog aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body form-stack">
+        <div class="field">
+          <label for="r-edit-value">Match Value</label>
+          <input id="r-edit-value" type="text" class="input mono" required>
+        </div>
+        <div class="field">
+          <label for="r-edit-label">Label</label>
+          <input id="r-edit-label" type="text" class="input">
+        </div>
+        <label class="checkbox-row">
+          <input id="r-edit-enabled" type="checkbox">
+          <span>Enabled</span>
+        </label>
+        <p id="rule-form-error" class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog>Cancel</button>
+        <button id="rule-save-btn" type="submit" class="btn btn-primary">Save Rule</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: Change Admin Password -->
+  <dialog id="password-dialog" class="modal" closedby="any" aria-labelledby="pw-dialog-title">
+    <form id="password-form" class="modal-surface" novalidate>
+      <div class="modal-header">
+        <h1 id="pw-dialog-title" class="modal-title">Change Admin Password</h1>
+        <button type="button" class="icon-btn" data-close-dialog aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body form-stack">
+        <div class="field">
+          <label for="pw-current">Current Password</label>
+          <input id="pw-current" type="password" class="input" autocomplete="current-password" required>
+        </div>
+        <div class="field">
+          <label for="pw-new">New Password</label>
+          <input id="pw-new" type="password" class="input" autocomplete="new-password" minlength="6" required>
+        </div>
+        <p id="pw-form-error" class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog>Cancel</button>
+        <button id="pw-save-btn" type="submit" class="btn btn-primary">Update Password</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: Confirm Destructive Action -->
+  <dialog id="confirm-dialog" class="modal modal-sm" closedby="any" aria-labelledby="confirm-title">
+    <form method="dialog" class="modal-surface">
+      <div class="modal-header">
+        <h1 id="confirm-title" class="modal-title">Confirm Action</h1>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-message" class="confirm-text"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="submit" value="cancel" class="btn btn-secondary" autofocus>Cancel</button>
+        <button id="confirm-accept-btn" type="submit" value="confirm" class="btn btn-danger">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: Command Palette -->
+  <dialog id="cmd-dialog" class="modal modal-cmd" closedby="any" aria-label="Command palette">
+    <div class="cmd-surface">
+      <input id="cmd-input" type="search" class="cmd-input" placeholder="Jump to view or run action…" autocomplete="off">
+      <ul id="cmd-list" class="cmd-list" role="listbox"></ul>
+    </div>
+  </dialog>
+
+  <div id="toast-stack" class="toast-stack" role="status" aria-live="polite"></div>
+
+  <script src="/app.js?v=3.0"></script>
+</body>
+</html>

@@ -1,0 +1,110 @@
+id: bdix.circleftp
+name: Circle FTP
+version: 2.0.0
+category: MOVIE
+type: rest-json
+base_url: http://new.circleftp.net:5000
+fallback_url: http://15.1.1.50:5000
+
+database:
+  enabled: true
+  format: sqlite-gzip
+  url: http://192.3.180.227:8090/api/app/db/circleftp.db.gz
+  checksum_url: http://192.3.180.227:8090/api/app/db/circleftp.db.gz.sha256
+  sync_interval_hours: 6
+  filename: circleftp.db
+
+filter:
+  excluded_categories:
+    - software
+    - pc software
+    - windows software
+    - games
+    - game
+    - pc games
+    - apk
+    - android apps
+    - pdf
+    - book
+    - books
+    - ebook
+    - ebooks
+    - magazine
+    - magazines
+    - comic
+    - comics
+    - tutorials
+    - tools
+    - utilities
+  excluded_extensions:
+    - .apk
+    - .exe
+    - .pdf
+    - .iso
+    - .zip
+    - .rar
+    - .7z
+    - .dmg
+    - .pkg
+    - .epub
+    - .mobi
+    - .cbr
+    - .cbz
+
+headers:
+  User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64)
+  Connection: close
+  Accept-Encoding: identity
+
+categories:
+  endpoint: /api/categories
+  selector: $
+  mapping:
+    id: $.id
+    name: $.name
+    children: $.subCategory
+
+catalog:
+  endpoint: /api/posts
+  params:
+    categoryExact: "{category_id}"
+    page: "{page}"
+    limit: 20
+    order: desc
+  selector: $.posts
+  pagination:
+    page: $.pagination.active
+    total_pages: $.pagination.pages
+  mapping:
+    id: $.id
+    title: $.title
+    type: $.type
+    poster: "{base_url}/uploads/{$.imageSm}"
+    year: $.year
+    quality: $.quality
+    duration: $.watchTime
+    synopsis: $.metaData
+
+search:
+  endpoint: /api/posts
+  params:
+    searchTerm: "{query}"
+    order: desc
+  selector: $.posts
+  mapping:
+    id: $.id
+    title: $.title
+    type: $.type
+    poster: "{base_url}/uploads/{$.imageSm}"
+    quality: $.quality
+
+resolve:
+  endpoint: /api/posts/{id}
+  movie:
+    link: $.content
+  series:
+    seasons: $.content
+    season_name: $.seasonName
+    episodes: $.episodes
+    episode_title: $.title
+    episode_link: $.link

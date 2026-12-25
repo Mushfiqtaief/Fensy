@@ -1,0 +1,82 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+*.exe
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+
+# IntelliJ / Android Studio
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# VS Code
+.vscode/
+
+# Flutter / Dart / Pub
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+/.widget_preview/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+/build/
+/dist/
+
+# Android build artifacts
+app/android/.gradle/
+/android/app/debug
+/android/app/profile
+/android/app/release
+/android/**/.cxx
+/android/**/build
+/android/common/**/.**/
+/android/common/local.*
+/android/app/src/main/jniLibs/
+app/android/app/src/main/jniLibs/
+/android/core/**/includes/
+/android/core/**/cmake-build-*/
+/android/core/**/jniLibs/
+
+# Windows Flutter ephemeral artifacts
+app/windows/flutter/ephemeral/
+app/build/
+*.pdb
+*.rlib
+
+# macOS / iOS
+/macos/build/
+/macos/**/Package.resolved
+
+# Local env / secrets / data
+/env.json
+web/.env
+web/data/
+/release/
+app/assets/bin/
+lab/
+web/K3-3xQGz.jpg
+*.apk
+*.db.gz
+*.mmdb
+
+# Temporary / Agent metadata
+.codebase-memory/
+.omo/
+*.crdownload
+tools/indexer/dist/
+core/fensy_engine/target/
+core/concord/target/
+web/dist/
+

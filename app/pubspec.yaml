@@ -1,0 +1,77 @@
+name: fensy
+description: "Fensy - High-performance cross-platform streaming client with embedded proxy core."
+publish_to: 'none'
+version: 2.2.8+216
+
+environment:
+  sdk: '>=3.9.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  emoji_regex: ^0.0.5
+  intl: any
+  collection: ^1.19.1
+  path_parsing: ^1.1.0
+  animations: ^2.0.11
+  freezed_annotation: ^2.4.4
+  connectivity_plus: ^6.1.0
+  device_info_plus: ^12.4.0
+  screen_retriever: ^0.2.0
+  crypto: ^3.0.6
+  cryptography: ^2.7.0
+  material_color_utilities: ^0.13.0
+  flutter_riverpod: ^2.6.1
+  dio: ^5.8.0+1
+  media_kit: ^1.1.11
+  media_kit_video: ^1.2.5
+  media_kit_libs_video: ^1.0.4
+  yaml: ^3.1.3
+  path_provider: ^2.1.5
+  path: ^1.9.1
+  sqlite3: ^2.4.6
+  sqlite3_flutter_libs: ^0.5.24
+  shared_preferences: ^2.5.2
+  volume_controller: ^3.4.4
+  window:
+    path: plugins/window
+
+  intl_utils: ^2.8.11
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  freezed: ^2.5.8
+
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/data/
+    - assets/fonts/
+    - assets/images/
+    - assets/images/services/
+    - path: assets/bin/fensyCore.exe
+      platforms: [ windows ]
+    - path: assets/bin/fensyQuic.exe
+      platforms: [ windows ]
+
+  shaders:
+    - shaders/liquid_glass.frag
+  fonts:
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Regular.ttf
+    - family: Twemoji
+      fonts:
+        - asset: assets/fonts/Twemoji.Mozilla.ttf
+
+
+flutter_intl:
+  enabled: true
+  class_name: AppLocalizations
+  arb_dir: arb
+  output_dir: lib/l10n
+
+
+

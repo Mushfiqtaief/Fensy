@@ -1,0 +1,37 @@
+id: bdix.livetv
+name: BD Live TV
+version: 1.0.0
+category: LIVETV
+type: html-live
+base_url: http://tv.bdiptv.net
+fallback_url: http://iptvidn.com
+
+headers:
+  User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36
+
+categories:
+  endpoint: /
+  pattern: '<li[^>]*data-filter=["'']\.([^"'']+)["''][^>]*>(.*?)</li>'
+  group_id: 1
+  group_name: 2
+
+catalog:
+  endpoint: /
+  item_pattern: '<div\s+class=["'']item\s+([^"'']+)["''][^>]*>.*?play\.php\?stream=([A-Za-z0-9_.-]+).*?<img[^>]+src=["'']([^"'']+)["'']'
+  group_category: 1
+  group_id: 2
+  group_poster: 3
+  poster_template: "{base_url}/{poster}"
+
+search:
+  endpoint: /
+  mode: filter_catalog
+
+resolve:
+  endpoint: "/play.php?stream={id}"
+  referer: "{base_url}/"
+  extract_regex: '<iframe[^>]+src=["'']([^"'']+)["'']'
+  extract_group: 1
+  replace_from: /embed.html
+  replace_to: /index.m3u8
+  stream_referer_mode: extracted_url
