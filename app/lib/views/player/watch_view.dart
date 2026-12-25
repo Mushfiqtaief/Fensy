@@ -1191,20 +1191,178 @@ class _WatchViewState extends ConsumerState<WatchView> {
     );
   }
 
+  void _handleRetry() {
+    if (_error != null) {
+      setState(() {
+        _error = null;
+        _loading = true;
+      });
+      _resolveAndAutoPlay();
+    } else {
+      setState(() => _error = null);
+      unawaited(ref.read(playbackProvider.notifier).retry());
+    }
+  }
+
+  Widget _buildVideoOutput(
+    PlaybackNotifier notifier, {
+    bool showSubtitles = true,
+  }) {
+    final controller = notifier.videoController;
+    if (controller == null) return const SizedBox.shrink();
+    return RepaintBoundary(
+      child: Consumer(
+        builder: (context, ref, _) {
+          final (subFontSize, subHasBackground) = ref.watch(
+            playbackProvider.select((s) => (s.subFontSize, s.subHasBackground)),
+          );
+          return Video(
+            controller: controller,
+            controls: NoVideoControls,
+            fit: _videoFit,
+            subtitleViewConfiguration: SubtitleViewConfiguration(
+              visible: showSubtitles,
+              style: TextStyle(
+                height: 1.4,
+                fontSize: subFontSize,
+                color: const Color(0xffffffff),
+                fontWeight: FontWeight.w500,
+                backgroundColor: subHasBackground
+                    ? const Color(0xaa000000)
+                    : Colors.transparent,
+                shadows: subHasBackground
+                    ? null
+                    : const [
+                        Shadow(
+                          blurRadius: 4,
+                          color: Color(0xcc000000),
+                          offset: Offset(0, 1),
+                        ),
+                      ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildErrorOverlay(
+    PlaybackNotifier notifier,
+    ColorScheme colorScheme,
+    String message, {
+    bool isFullscreen = false,
+  }) {
+    return Container(
+      color: Colors.black.withValues(alpha: 0.72),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (isFullscreen)
+            Positioned(
+              top: 12,
+              left: 14,
+              child: SafeArea(
+                child: IconButton(
+                  tooltip: 'Exit Fullscreen',
+                  icon: const Icon(Icons.arrow_back, color: Colors.white),
+                  onPressed: () => _toggleFullscreen(false),
+                ),
+              ),
+            ),
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final (decoderMode, usingSwFallback) = ref.watch(
+                    playbackProvider.select(
+                      (s) => (s.decoderMode, s.usingSoftwareFallback),
+                    ),
+                  );
+                  final showSwButton =
+                      decoderMode != DecoderMode.software && !usingSwFallback;
+                  return ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 18,
+                      ),
+                      decoration: ShapeDecoration(
+                        shape: AppShape.lg,
+                        color: SurfaceLevel.card
+                            .colorOf(colorScheme)
+                            .withValues(alpha: 0.94),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.error_outline_rounded,
+                            color: colorScheme.error,
+                            size: 28,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            message,
+                            style: AppTextStyle.subheadline
+                                .of(context)
+                                .copyWith(color: colorScheme.onSurface),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 14),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 8,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              FilledButton.icon(
+                                onPressed: _handleRetry,
+                                style: FilledButton.styleFrom(
+                                  shape: AppShape.full,
+                                ),
+                                icon: const Icon(Icons.refresh, size: 18),
+                                label: const Text('Retry'),
+                              ),
+                              if (showSwButton)
+                                OutlinedButton.icon(
+                                  onPressed: () => unawaited(
+                                    notifier.setDecoderMode(
+                                      DecoderMode.software,
+                                    ),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    shape: AppShape.full,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.memory_rounded,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Software Decoder'),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPipPlayer(PlaybackNotifier notifier) {
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          if (notifier.videoController != null)
-            RepaintBoundary(
-              child: Video(
-                controller: notifier.videoController!,
-                controls: NoVideoControls,
-                fit: _videoFit,
-              ),
-            ),
+          _buildVideoOutput(notifier, showSubtitles: false),
           GestureDetector(
             behavior: HitTestBehavior.translucent,
             onPanStart: (_) => desktopWindow.startDragging(),
@@ -1235,35 +1393,42 @@ class _WatchViewState extends ConsumerState<WatchView> {
   }
 
   Widget _buildFullscreenPlayer(PlaybackNotifier notifier) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final playbackError = ref.watch(playbackProvider.select((s) => s.error));
+    final effectiveError = _error ?? playbackError;
+
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (notifier.videoController != null)
+        _buildVideoOutput(notifier, showSubtitles: true),
+        if (effectiveError != null)
+          _buildErrorOverlay(
+            notifier,
+            colorScheme,
+            effectiveError,
+            isFullscreen: true,
+          )
+        else
           RepaintBoundary(
-            child: Video(
-              controller: notifier.videoController!,
-              controls: NoVideoControls,
-              fit: _videoFit,
+            child: _WatchPlayerControls(
+              key: _fullscreenControlsKey,
+              title: _activeTitle ?? widget.item.title,
+              isFullscreen: true,
+              isTheater: false,
+              isPip: _isPipMode,
+              onToggleTheater: null,
+              onToggleFullscreen: () => _toggleFullscreen(false),
+              onTogglePip:
+                  (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
+                      ? _togglePipMode
+                      : null,
+              onBack: () => _toggleFullscreen(false),
+              onMinimize: _minimizeToMiniPlayer,
+              onCycleFit: _cycleVideoFit,
             ),
           ),
-        RepaintBoundary(
-          child: _WatchPlayerControls(
-            key: _fullscreenControlsKey,
-            title: _activeTitle ?? widget.item.title,
-            isFullscreen: true,
-            isTheater: false,
-            isPip: _isPipMode,
-            onToggleTheater: null,
-            onToggleFullscreen: () => _toggleFullscreen(false),
-            onTogglePip:
-                (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
-                    ? _togglePipMode
-                    : null,
-            onBack: () => _toggleFullscreen(false),
-            onMinimize: _minimizeToMiniPlayer,
-            onCycleFit: _cycleVideoFit,
-          ),
-        ),
+        if (_isAutoNextActive && _nextEpisode != null)
+          _buildAutoNextOverlay(colorScheme),
       ],
     );
   }
@@ -1279,47 +1444,13 @@ class _WatchViewState extends ConsumerState<WatchView> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (notifier.videoController != null)
-          RepaintBoundary(
-            child: Video(
-              controller: notifier.videoController!,
-              controls: NoVideoControls,
-              fit: _videoFit,
-            ),
-          ),
+        _buildVideoOutput(notifier, showSubtitles: true),
         if (_loading)
           const Center(
             child: CircularProgressIndicator(color: Colors.white),
           )
         else if (effectiveError != null)
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    effectiveError,
-                    style: TextStyle(color: colorScheme.error, fontSize: 13),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: () {
-                      setState(() {
-                        _error = null;
-                        _loading = true;
-                      });
-                      _resolveAndAutoPlay();
-                    },
-                    style: FilledButton.styleFrom(shape: AppShape.full),
-                    icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('Retry'),
-                  ),
-                ],
-              ),
-            ),
-          )
+          _buildErrorOverlay(notifier, colorScheme, effectiveError)
         else
           RepaintBoundary(
             child: _WatchPlayerControls(
@@ -3351,13 +3482,75 @@ Future<void> showPlayerSpeedSheet(
                         ListTile(
                           title: Text('${s}x'),
                           trailing: s == currentRate
-                              ? const Icon(Icons.check, color: Colors.blue)
+                              ? Icon(Icons.check, color: colorScheme.primary)
                               : null,
                           onTap: () {
                             notifier.setRate(s);
                             Navigator.of(ctx).pop();
                           },
                         ),
+                      const Divider(height: 20),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                        child: Consumer(
+                          builder: (context, ref, _) {
+                            final (decoderMode, usingSwFallback) = ref.watch(
+                              playbackProvider.select(
+                                (s) => (s.decoderMode, s.usingSoftwareFallback),
+                              ),
+                            );
+                            final isSw = decoderMode == DecoderMode.software;
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Video Decoder',
+                                  style: AppTextStyle.subheadline
+                                      .of(context, emphasized: true),
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _DecoderModeChip(
+                                        label: usingSwFallback && !isSw
+                                            ? 'Auto (SW fallback)'
+                                            : 'Auto (HW)',
+                                        selected: !isSw,
+                                        colorScheme: colorScheme,
+                                        onTap: () {
+                                          unawaited(
+                                            notifier.setDecoderMode(
+                                              DecoderMode.auto,
+                                            ),
+                                          );
+                                          Navigator.of(ctx).pop();
+                                        },
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: _DecoderModeChip(
+                                        label: 'Software (SW)',
+                                        selected: isSw,
+                                        colorScheme: colorScheme,
+                                        onTap: () {
+                                          unawaited(
+                                            notifier.setDecoderMode(
+                                              DecoderMode.software,
+                                            ),
+                                          );
+                                          Navigator.of(ctx).pop();
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -3368,6 +3561,49 @@ Future<void> showPlayerSpeedSheet(
       );
     },
   );
+}
+
+class _DecoderModeChip extends StatelessWidget {
+  const _DecoderModeChip({
+    required this.label,
+    required this.selected,
+    required this.colorScheme,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final ColorScheme colorScheme;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected
+          ? colorScheme.primaryContainer
+          : SurfaceLevel.block.colorOf(colorScheme),
+      shape: AppShape.full,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: AppShape.full,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Center(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyle.caption1.of(context, emphasized: selected).copyWith(
+                    color: selected
+                        ? colorScheme.onPrimaryContainer
+                        : colorScheme.onSurface,
+                  ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 String _formatAudioTrackTitle(AudioTrack track) {
@@ -4410,6 +4646,14 @@ class _WatchPlayerControlsState extends ConsumerState<_WatchPlayerControls> {
                                   } else if (val == 'fit' &&
                                       widget.onCycleFit != null) {
                                     widget.onCycleFit!();
+                                  } else if (val == 'decoder') {
+                                    final currentMode =
+                                        ref.read(playbackProvider).decoderMode;
+                                    final nextMode =
+                                        currentMode == DecoderMode.software
+                                            ? DecoderMode.auto
+                                            : DecoderMode.software;
+                                    unawaited(notifier.setDecoderMode(nextMode));
                                   }
                                 },
                                 itemBuilder: (_) => [
@@ -4435,6 +4679,19 @@ class _WatchPlayerControlsState extends ConsumerState<_WatchPlayerControls> {
                                       dense: true,
                                       leading: const Icon(Icons.speed),
                                       title: Text('Speed (${ref.read(playbackProvider).rate}x)'),
+                                    ),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'decoder',
+                                    child: ListTile(
+                                      dense: true,
+                                      leading: const Icon(Icons.memory_rounded),
+                                      title: Text(
+                                        ref.read(playbackProvider).decoderMode ==
+                                                DecoderMode.software
+                                            ? 'Decoder (SW)'
+                                            : 'Decoder (Auto)',
+                                      ),
                                     ),
                                   ),
                                 if (widget.onCycleFit != null)

@@ -89,6 +89,10 @@ class MiniPlayerDock extends ConsumerWidget {
                                 ? Video(
                                     controller: notifier.videoController!,
                                     controls: NoVideoControls,
+                                    subtitleViewConfiguration:
+                                        const SubtitleViewConfiguration(
+                                      visible: false,
+                                    ),
                                   )
                                 : const SizedBox.shrink(),
                           ),

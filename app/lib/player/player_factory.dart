@@ -7,10 +7,18 @@ import 'package:fensy/core/network/proxied_client.dart';
 class FakePlatformPlayer extends PlatformPlayer {
   FakePlatformPlayer({super.configuration = const PlayerConfiguration()});
 
+  final Map<String, String> properties = <String, String>{};
+  Playable? lastOpened;
+  int openCount = 0;
+
   @override
   Future<void> open(Playable playable, {bool play = true}) async {
-    state = state.copyWith(playing: play);
+    lastOpened = playable;
+    openCount++;
+    state = state.copyWith(playing: play, buffering: false);
+    bufferingController.add(true);
     playingController.add(play);
+    bufferingController.add(false);
   }
 
   @override
@@ -74,7 +82,9 @@ class FakePlatformPlayer extends PlatformPlayer {
     trackController.add(state.track);
   }
 
-  Future<void> setProperty(String name, String value) async {}
+  Future<void> setProperty(String name, String value) async {
+    properties[name] = value;
+  }
 
   void emitDuration(Duration dur) {
     state = state.copyWith(duration: dur);
@@ -84,6 +94,18 @@ class FakePlatformPlayer extends PlatformPlayer {
   void emitPosition(Duration pos) {
     state = state.copyWith(position: pos);
     positionController.add(pos);
+  }
+
+  void emitError(String message) => errorController.add(message);
+
+  void emitBuffering(bool val) {
+    state = state.copyWith(buffering: val);
+    bufferingController.add(val);
+  }
+
+  void emitCompleted(bool val) {
+    state = state.copyWith(completed: val);
+    completedController.add(val);
   }
 }
 
@@ -109,6 +131,8 @@ abstract final class PlayerFactory {
     'file',
     'http',
     'https',
+    'ftp',
+    'dash',
     'crypto',
     'httpproxy',
     'subfile',
@@ -167,17 +191,28 @@ abstract final class PlayerFactory {
 
       try {
         final platform = player.platform as dynamic;
-        if (Platform.isWindows) {
+        // AndroidVideoController.create() sets hwdec='auto-safe' (or 'no' on emulators).
+        // Do not overwrite it here so emulator software fallback is preserved.
+        if (!Platform.isAndroid) {
           platform?.setProperty('hwdec', 'auto-safe');
-          platform?.setProperty('gpu-context', 'd3d11');
-        } else {
-          platform?.setProperty('hwdec', 'auto');
         }
         platform?.setProperty('cache-on-disk', 'no');
         platform?.setProperty('demuxer-max-bytes', '50000000');
-        platform?.setProperty('network-timeout', '15');
+        platform?.setProperty('network-timeout', '20');
+        platform?.setProperty('tls-verify', 'no');
         platform?.setProperty('framedrop', 'vo');
         platform?.setProperty('vd-lavc-threads', '0');
+        platform?.setProperty('hr-seek', 'yes');
+        platform?.setProperty('hr-seek-framedrop', 'yes');
+        platform?.setProperty('audio-pitch-correction', 'yes');
+        platform?.setProperty('audio-normalize-downmix', 'yes');
+        platform?.setProperty('ad-lavc-downmix', 'yes');
+        platform?.setProperty('audio-channels', 'auto-safe');
+        platform?.setProperty('audio-stream-silence', 'yes');
+        platform?.setProperty('demuxer-mkv-subtitle-preroll', 'yes');
+        platform?.setProperty('sub-fix-timing', 'yes');
+        platform?.setProperty('sub-codepage', 'utf8:cp1252');
+        platform?.setProperty('sub-auto', 'no');
       } catch (_) {}
 
       return player;
@@ -196,7 +231,12 @@ abstract final class PlayerFactory {
       return null;
     }
     try {
-      return VideoController(player);
+      return VideoController(
+        player,
+        configuration: VideoControllerConfiguration(
+          hwdec: Platform.isAndroid ? null : 'auto-safe',
+        ),
+      );
     } catch (e) {
       AppLogger.warn('PlayerFactory',
           'VideoController initialization failed ($e). Returning null.');

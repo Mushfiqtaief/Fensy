@@ -62,7 +62,7 @@ class StreamProbe {
   /// Builds a probe that shares the app's proxy routing rules.
   factory StreamProbe.proxied() => _shared ??= StreamProbe(createProxiedDio());
 
-  static const Duration defaultTimeout = Duration(seconds: 12);
+  static const Duration defaultTimeout = Duration(seconds: 5);
 
   Future<StreamProbeResult> probe(
     String url, {
