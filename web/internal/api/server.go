@@ -247,9 +247,15 @@ func (s *Server) routes(staticFS fs.FS) {
 		}
 		if f, err := staticFS.Open(clean); err == nil {
 			_ = f.Close()
-			if clean == "index.html" {
+			switch {
+			case clean == "index.html":
 				w.Header().Set("Cache-Control", "no-cache, must-revalidate")
-			} else if strings.HasSuffix(clean, ".css") || strings.HasSuffix(clean, ".js") {
+			case strings.HasSuffix(clean, ".woff2"):
+				w.Header().Set("Content-Type", "font/woff2")
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			case strings.HasSuffix(clean, ".svg"):
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			case strings.HasSuffix(clean, ".css") || strings.HasSuffix(clean, ".js"):
 				w.Header().Set("Cache-Control", "public, max-age=3600")
 			}
 			s.staticHandler.ServeHTTP(w, r)

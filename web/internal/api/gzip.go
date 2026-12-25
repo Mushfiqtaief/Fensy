@@ -63,7 +63,7 @@ func shouldGzipRequest(r *http.Request) bool {
 		return false
 	}
 	p := r.URL.Path
-	if p == "/api/admin/events" || strings.HasPrefix(p, "/api/app/db/") {
+	if p == "/api/admin/events" || strings.HasPrefix(p, "/api/app/db/") || strings.HasSuffix(p, ".woff2") {
 		return false
 	}
 	return true

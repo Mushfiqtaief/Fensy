@@ -9,6 +9,14 @@
     audit: 'Audit Log',
   };
 
+  const VIEW_CTAS = {
+    overview: { label: 'Push Sync', run: () => triggerBroadcast() },
+    users: { label: 'New User', run: () => openUserDialog(null) },
+    access: { label: 'Sync GeoIP', run: () => $('geo-sync-btn').click() },
+    catalog: { label: 'New Plugin', run: () => { switchCatalogTab('plugins'); openPluginDialog(null); } },
+    audit: { label: 'Refresh Logs', run: () => loadAudit() },
+  };
+
   const PLUGIN_TEMPLATES = {
     movie: `id: example.movies
 name: Example Movies
@@ -95,13 +103,71 @@ live:
     };
   }
 
+  // Sonner-style toast with status SVG icon & pause-on-hover
   function toast(message, kind = 'info') {
     const stack = $('toast-stack');
     const el = document.createElement('div');
-    el.className = 'toast' + (kind === 'ok' ? ' toast-ok' : kind === 'error' ? ' toast-error' : '');
-    el.textContent = message;
+    el.className = `toast toast-${kind}`;
+    const icons = {
+      ok: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+      error: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+      info: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
+    };
+    const ico = document.createElement('span');
+    ico.className = 'toast-icon';
+    ico.innerHTML = icons[kind] || icons.info;
+    const text = document.createElement('span');
+    text.textContent = message;
+    el.append(ico, text);
     stack.appendChild(el);
-    setTimeout(() => el.remove(), 3800);
+
+    let timer = null;
+    const dismiss = () => {
+      el.classList.add('is-leaving');
+      setTimeout(() => el.remove(), 280);
+    };
+    const schedule = () => { timer = setTimeout(dismiss, 3600); };
+    el.addEventListener('mouseenter', () => clearTimeout(timer));
+    el.addEventListener('mouseleave', schedule);
+    schedule();
+  }
+
+  // Animated top-layer dialog exit fallback for browsers without overlay/discrete display transitions
+  let _supportsDisplayTransition;
+  function canTransitionDisplay() {
+    if (_supportsDisplayTransition !== undefined) return _supportsDisplayTransition;
+    if (!window.CSS?.supports?.('transition-behavior', 'allow-discrete') || !document.body) return false;
+    const probe = document.createElement('div');
+    probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+    document.body.appendChild(probe);
+    getComputedStyle(probe).display;
+    probe.style.display = 'none';
+    _supportsDisplayTransition = getComputedStyle(probe).display === 'block';
+    probe.remove();
+    return _supportsDisplayTransition;
+  }
+
+  function supportsTopLayerExit() {
+    return window.CSS?.supports?.('overlay', 'auto') && canTransitionDisplay();
+  }
+
+  async function closeTopLayer(dialog) {
+    if (!dialog || !dialog.open) return;
+    if (dialog.classList.contains('modal-instant') || supportsTopLayerExit()) {
+      dialog.close();
+      return;
+    }
+    dialog.setAttribute('data-closing', '');
+    const anims = dialog.getAnimations({ subtree: true });
+    if (anims.length > 0) {
+      await Promise.race([
+        Promise.allSettled(anims.map((a) => a.finished)),
+        new Promise((r) => setTimeout(r, 400)),
+      ]);
+    }
+    if (!dialog.hasAttribute('data-closing')) return;
+    dialog.removeAttribute('data-closing');
+    dialog.close();
   }
 
   function formatBytes(bytes) {
@@ -127,7 +193,7 @@ live:
   function formatRelative(iso) {
     if (!iso) return 'Never';
     const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return '—';
+    if (Number.isNaN(d.getTime())) return 'N/A';
     const diff = Math.round((Date.now() - d.getTime()) / 1000);
     if (diff < 0) {
       const ahead = Math.abs(diff);
@@ -144,17 +210,22 @@ live:
   }
 
   function formatDateTime(iso) {
-    if (!iso) return '—';
+    if (!iso) return 'N/A';
     const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return '—';
+    if (Number.isNaN(d.getTime())) return 'N/A';
     return d.toLocaleString(undefined, {
       month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
     });
   }
 
   function shortHash(h) {
-    if (!h) return '—';
+    if (!h) return 'pending';
     return String(h).slice(0, 12);
+  }
+
+  function initialLetter(name) {
+    const clean = String(name || '?').replace(/^auto_/, '').trim();
+    return (clean.charAt(0) || '?').toUpperCase();
   }
 
   async function api(url, opts = {}) {
@@ -179,7 +250,6 @@ live:
     return data;
   }
 
-  // Confirmation helper backed by native <dialog id="confirm-dialog">
   function confirmAction(title, message, confirmLabel = 'Confirm') {
     const dlg = $('confirm-dialog');
     $('confirm-title').textContent = title;
@@ -198,45 +268,36 @@ live:
     });
   }
 
-  // Theme Toggle (2-state system/override matching modern-web-guidance)
+  // Theme Toggle (default dark obsidian; toggles cleanly between dark and light)
   function initThemeToggle() {
     const meta = document.querySelector('meta[name="color-scheme"]');
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-
-    const currentRenderedScheme = () => {
-      const c = meta.getAttribute('content');
-      if (c === 'dark' || c === 'light') return c;
-      return mq.matches ? 'dark' : 'light';
-    };
+    const current = () => (meta.getAttribute('content') === 'light' ? 'light' : 'dark');
 
     $('theme-toggle-btn').addEventListener('click', () => {
-      const target = currentRenderedScheme() === 'dark' ? 'light' : 'dark';
-      const systemScheme = mq.matches ? 'dark' : 'light';
+      const next = current() === 'dark' ? 'light' : 'dark';
+      meta.setAttribute('content', next);
       try {
-        if (target === systemScheme) {
-          localStorage.removeItem('fensy_color_scheme');
-          meta.setAttribute('content', 'light dark');
-        } else {
-          localStorage.setItem('fensy_color_scheme', target);
-          meta.setAttribute('content', target);
-        }
-      } catch (_) {
-        meta.setAttribute('content', target === systemScheme ? 'light dark' : target);
-      }
+        localStorage.setItem('fensy_color_scheme', next);
+      } catch (_) {}
     });
 
     window.addEventListener('storage', (e) => {
       if (e.key !== 'fensy_color_scheme') return;
-      meta.setAttribute('content', e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : 'light dark');
+      meta.setAttribute('content', e.newValue === 'light' ? 'light' : 'dark');
     });
   }
 
-  // Light-dismiss fallback for browsers without <dialog closedby>
   function initDialogHelpers() {
     document.querySelectorAll('[data-close-dialog]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const dlg = btn.closest('dialog');
-        if (dlg && dlg.open) dlg.close();
+      btn.addEventListener('click', () => closeTopLayer(btn.closest('dialog')));
+    });
+
+    document.querySelectorAll('dialog.modal').forEach((dialog) => {
+      dialog.addEventListener('cancel', (e) => {
+        if (!dialog.classList.contains('modal-instant') && !supportsTopLayerExit()) {
+          e.preventDefault();
+          closeTopLayer(dialog);
+        }
       });
     });
 
@@ -249,22 +310,33 @@ live:
         let pressedOutside = false;
         dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, dialog); });
         dialog.addEventListener('pointerup', (e) => {
-          if (pressedOutside && outside(e, dialog)) dialog.close();
+          if (pressedOutside && outside(e, dialog)) closeTopLayer(dialog);
         });
       }
     }
   }
 
-  // Navigation & Mobile Drawer
   function setSidebarOpen(open) {
     $('sidebar').classList.toggle('is-open', open);
     $('sidebar-backdrop').hidden = !open;
+  }
+
+  function updateTopbarCTA(view) {
+    const cta = VIEW_CTAS[view];
+    const btn = $('topbar-cta-btn');
+    if (!cta) {
+      btn.hidden = true;
+      return;
+    }
+    btn.hidden = false;
+    btn.textContent = cta.label;
   }
 
   function switchView(view) {
     if (!VIEW_TITLES[view]) return;
     state.view = view;
     $('view-title').textContent = VIEW_TITLES[view];
+    updateTopbarCTA(view);
     setSidebarOpen(false);
 
     document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -321,7 +393,6 @@ live:
     if (tab === 'concord' && !state.loaded.concord) loadConcord();
   }
 
-  // Auth Shell Management
   function showLogin() {
     closeSSE();
     stopCrawlerPolling();
@@ -336,9 +407,10 @@ live:
     state.admin = admin;
     const uname = admin?.username || 'admin';
     $('admin-username').textContent = uname;
-    $('admin-avatar').textContent = uname.charAt(0).toUpperCase();
+    $('admin-avatar').textContent = initialLetter(uname);
     $('login-view').hidden = true;
     $('app-shell').hidden = false;
+    updateTopbarCTA(state.view);
     connectSSE();
     loadStats();
     loadRecentActivity();
@@ -357,7 +429,6 @@ live:
     }
   }
 
-  // SSE Live Updates
   function setSSEState(st, label) {
     const pill = $('sse-indicator');
     pill.dataset.state = st;
@@ -388,7 +459,6 @@ live:
     }
   }
 
-  // Stats, Telemetry Chart & System Health
   async function loadStats() {
     try {
       const data = await api('/api/admin/stats');
@@ -398,28 +468,34 @@ live:
 
   function applyStats(snap) {
     state.stats = snap;
-    $('kpi-live-users').textContent = snap.live_users ?? 0;
-    $('kpi-live-conns').textContent = snap.live_connections ?? 0;
-    $('kpi-total-users').textContent = snap.total_users ?? 0;
+    const liveUsers = Number(snap.live_users || 0);
+    const liveConns = Number(snap.live_connections || 0);
+    $('kpi-live-users').textContent = String(liveUsers);
+    $('kpi-live-card').classList.toggle('has-live', liveUsers > 0);
+    $('kpi-live-conns').textContent = String(liveConns);
+    $('kpi-total-users').textContent = String(snap.total_users ?? 0);
     $('kpi-users-meta').textContent = `${snap.active_users ?? 0} active`;
-    $('kpi-active-24h').textContent = snap.active_24h ?? 0;
+    $('kpi-active-24h').textContent = String(snap.active_24h ?? 0);
     $('kpi-disabled-meta').textContent = `${snap.disabled_users ?? 0} disabled`;
 
     const liveBadge = $('nav-badge-live');
-    const liveCount = Number(snap.live_users || 0);
-    liveBadge.textContent = String(liveCount);
-    liveBadge.hidden = liveCount === 0;
+    liveBadge.textContent = String(liveUsers);
+    liveBadge.hidden = liveUsers === 0;
     $('nav-badge-users').textContent = String(snap.total_users ?? 0);
 
     const sys = snap.system || {};
     $('health-uptime').textContent = formatUptime(sys.uptime_sec);
     $('health-memory').textContent = formatBytes(sys.mem_alloc_bytes);
-    $('health-goroutines').textContent = sys.goroutines ?? '—';
-    $('health-vault').textContent = sys.vault_fingerprint ? sys.vault_fingerprint.slice(0, 12) : '—';
+    $('health-goroutines').textContent = String(sys.goroutines ?? 0);
+    const vaultEl = $('health-vault');
+    vaultEl.textContent = sys.vault_fingerprint ? sys.vault_fingerprint.slice(0, 12) : 'None';
+    vaultEl.dataset.full = sys.vault_fingerprint || '';
     $('health-ledger').textContent = `Height ${sys.ledger_height ?? 0}`;
     $('health-plugins').textContent = `${sys.plugins_enabled ?? 0} / ${sys.plugins_total ?? 0}`;
     $('health-dbs').textContent = String(sys.hosted_db_count ?? 0);
-    $('health-geo').textContent = sys.geoip_ready ? 'Ready' : 'Not synced';
+    $('health-geo').innerHTML = sys.geoip_ready
+      ? '<span class="badge badge-ok">Ready</span>'
+      : '<span class="badge badge-warn">Not synced</span>';
 
     renderTelemetryChart(snap.history || []);
 
@@ -428,6 +504,20 @@ live:
       state.lastSessionsKey = sessKey;
       renderLiveSessions();
     }
+  }
+
+  // Smooth monotone cubic-Bezier SVG path builder
+  function smoothPath(pts) {
+    if (pts.length === 0) return '';
+    if (pts.length === 1) return `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+    let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i];
+      const p1 = pts[i + 1];
+      const cx = (p0[0] + p1[0]) / 2;
+      d += ` C${cx.toFixed(1)},${p0[1].toFixed(1)} ${cx.toFixed(1)},${p1[1].toFixed(1)} ${p1[0].toFixed(1)},${p1[1].toFixed(1)}`;
+    }
+    return d;
   }
 
   function renderTelemetryChart(history) {
@@ -444,12 +534,12 @@ live:
     }
     empty.hidden = true;
 
-    const W = 640;
-    const H = 190;
-    const padL = 32;
+    const W = 680;
+    const H = 220;
+    const padL = 34;
     const padR = 14;
-    const padT = 14;
-    const padB = 26;
+    const padT = 18;
+    const padB = 28;
     const innerW = W - padL - padR;
     const innerH = H - padT - padB;
 
@@ -466,15 +556,14 @@ live:
     for (let i = 0; i <= steps; i++) {
       const val = Math.round((maxVal * i) / steps);
       const y = yFor(val);
-      grid += `<line class="chart-grid-line" x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}"/>`;
-      grid += `<text class="chart-axis-text" x="${padL - 8}" y="${y + 3}" text-anchor="end">${val}</text>`;
+      grid += `<line class="chart-grid-line" x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}"/>`;
+      grid += `<text class="chart-axis-text" x="${padL - 9}" y="${(y + 3).toFixed(1)}" text-anchor="end">${val}</text>`;
     }
 
     const connPts = history.map((p, i) => [xFor(i), yFor(p.live_connections || 0)]);
     const userPts = history.map((p, i) => [xFor(i), yFor(p.live_users || 0)]);
-
-    const connLine = connPts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
-    const userLine = userPts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+    const connLine = smoothPath(connPts);
+    const userLine = smoothPath(userPts);
     const areaPath = history.length > 1
       ? `${connLine} L${connPts[connPts.length - 1][0].toFixed(1)},${(padT + innerH).toFixed(1)} L${connPts[0][0].toFixed(1)},${(padT + innerH).toFixed(1)} Z`
       : '';
@@ -484,34 +573,55 @@ live:
     const xLabels = `<text class="chart-axis-text" x="${padL}" y="${H - 6}">${esc(firstLabel)}</text>`
       + (history.length > 1 ? `<text class="chart-axis-text" x="${W - padR}" y="${H - 6}" text-anchor="end">${esc(lastLabel)}</text>` : '');
 
-    const colW = history.length > 1 ? Math.max(8, innerW / (history.length - 1)) : innerW;
+    const colW = history.length > 1 ? Math.max(10, innerW / (history.length - 1)) : innerW;
     let dots = '';
     let hits = '';
     history.forEach((p, i) => {
       const x = xFor(i);
       const y = yFor(p.live_connections || 0);
-      if (history.length <= 24 || i === history.length - 1) {
-        dots += `<circle class="chart-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${history.length === 1 ? 4 : 2.5}"/>`;
+      if (history.length === 1 || i === history.length - 1) {
+        dots += `<circle class="chart-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"/>`;
       }
       const hx = Math.max(padL, x - colW / 2);
       hits += `<rect class="chart-hit" data-idx="${i}" x="${hx.toFixed(1)}" y="${padT}" width="${colW.toFixed(1)}" height="${innerH}"/>`;
     });
 
-    svg.innerHTML = `${grid}${areaPath ? `<path class="chart-area-conns" d="${areaPath}"/>` : ''}`
-      + `<path class="chart-line-conns" d="${connLine}"/>`
+    const defs = `<defs><linearGradient id="fensyAreaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent)" stop-opacity="0.28"/><stop offset="100%" stop-color="var(--accent)" stop-opacity="0.01"/></linearGradient></defs>`;
+
+    svg.innerHTML = `${defs}${grid}${areaPath ? `<path d="${areaPath}" fill="url(#fensyAreaGrad)"/>` : ''}`
       + `<path class="chart-line-users" d="${userLine}"/>`
-      + `${dots}${xLabels}${hits}`;
+      + `<path class="chart-line-conns" d="${connLine}"/>`
+      + `${dots}<line id="chart-xhair" class="chart-crosshair" x1="0" y1="${padT}" x2="0" y2="${padT + innerH}" visibility="hidden"/>`
+      + `<circle id="chart-hdot" class="chart-hover-dot" cx="0" cy="0" r="4.5" visibility="hidden"/>`
+      + `${xLabels}${hits}`;
+
+    const xhair = svg.querySelector('#chart-xhair');
+    const hdot = svg.querySelector('#chart-hdot');
 
     svg.querySelectorAll('.chart-hit').forEach((rect) => {
       rect.addEventListener('mouseenter', () => {
-        const pt = history[Number(rect.dataset.idx)];
+        const idx = Number(rect.dataset.idx);
+        const pt = history[idx];
         if (!pt) return;
+        const cx = xFor(idx).toFixed(1);
+        const cy = yFor(pt.live_connections || 0).toFixed(1);
+        xhair.setAttribute('x1', cx);
+        xhair.setAttribute('x2', cx);
+        xhair.setAttribute('visibility', 'visible');
+        hdot.setAttribute('cx', cx);
+        hdot.setAttribute('cy', cy);
+        hdot.setAttribute('visibility', 'visible');
         const ts = new Date(pt.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        tip.textContent = `${ts} · ${pt.live_users} users · ${pt.live_connections} conns`;
+        tip.textContent = `${ts} | ${pt.live_connections} conns, ${pt.live_users} users`;
         tip.hidden = false;
       });
     });
-    svg.onmouseleave = () => { tip.hidden = true; };
+
+    svg.onmouseleave = () => {
+      tip.hidden = true;
+      xhair.setAttribute('visibility', 'hidden');
+      hdot.setAttribute('visibility', 'hidden');
+    };
   }
 
   function renderLiveSessions() {
@@ -523,8 +633,7 @@ live:
     let rows = all.filter((s) => {
       if (plat && !(s.platform || '').toLowerCase().includes(plat)) return false;
       if (!q) return true;
-      const hay = `${s.username} ${s.display_name} ${s.device_name} ${s.platform} ${s.remote_ip}`.toLowerCase();
-      return hay.includes(q);
+      return `${s.username} ${s.display_name} ${s.device_name} ${s.platform} ${s.remote_ip}`.toLowerCase().includes(q);
     });
 
     const { col, dir } = state.liveSort;
@@ -544,12 +653,17 @@ live:
     tbody.innerHTML = rows.map((s) => `
       <tr>
         <td>
-          <div class="cell-primary">${esc(s.username)}</div>
-          ${s.display_name && s.display_name !== s.username ? `<div class="cell-sub">${esc(s.display_name)}</div>` : ''}
+          <div class="user-cell">
+            <span class="row-avatar is-online" aria-hidden="true">${esc(initialLetter(s.username))}</span>
+            <div>
+              <div class="cell-primary">${esc(s.username)}</div>
+              ${s.display_name && s.display_name !== s.username ? `<div class="cell-sub">${esc(s.display_name)}</div>` : ''}
+            </div>
+          </div>
         </td>
-        <td>${esc(s.device_name || '—')}</td>
+        <td>${esc(s.device_name || 'Unknown')}</td>
         <td><span class="badge">${esc(s.platform || 'unknown')}</span></td>
-        <td class="mono">${esc(s.remote_ip || '—')}</td>
+        <td class="mono">${esc(s.remote_ip || 'N/A')}</td>
         <td class="tabular" title="${esc(formatDateTime(s.connected_at))}">${esc(formatRelative(s.connected_at))}</td>
         <td class="col-actions">
           <button type="button" class="btn btn-danger btn-xs" data-kick-conn="${esc(s.conn_id)}">Kick</button>
@@ -573,7 +687,7 @@ live:
             <span class="activity-action">${esc(l.action)}</span>
             <span class="activity-time tabular">${esc(formatRelative(l.created_at))}</span>
           </div>
-          <div class="activity-meta">${esc(l.actor)}${l.target ? ` → ${esc(l.target)}` : ''}${l.detail ? ` · ${esc(l.detail)}` : ''}</div>
+          <div class="activity-meta">${esc(l.actor)}${l.target ? ` -> ${esc(l.target)}` : ''}${l.detail ? ` (${esc(l.detail)})` : ''}</div>
         </li>
       `).join('');
     } catch (_) {}
@@ -593,8 +707,7 @@ live:
 
   function isExpiringSoon(u) {
     if (!u.expires_at) return false;
-    const ms = new Date(u.expires_at).getTime() - Date.now();
-    return ms <= 7 * 86400 * 1000;
+    return new Date(u.expires_at).getTime() - Date.now() <= 7 * 86400 * 1000;
   }
 
   function getFilteredUsers() {
@@ -610,7 +723,7 @@ live:
 
     const { col, dir } = state.userSort;
     const factor = dir === 'ascending' ? 1 : -1;
-    list = [...list].sort((a, b) => {
+    return [...list].sort((a, b) => {
       if (col === 'devices') return factor * ((a.online_connections || 0) - (b.online_connections || 0));
       if (col === 'last_seen') return factor * ((a.last_seen_at ? new Date(a.last_seen_at).getTime() : 0) - (b.last_seen_at ? new Date(b.last_seen_at).getTime() : 0));
       if (col === 'expires') return factor * ((a.expires_at ? new Date(a.expires_at).getTime() : Number.MAX_SAFE_INTEGER) - (b.expires_at ? new Date(b.expires_at).getTime() : Number.MAX_SAFE_INTEGER));
@@ -621,7 +734,6 @@ live:
       }
       return factor * collator.compare(a.username, b.username);
     });
-    return list;
   }
 
   function updateBulkBar() {
@@ -641,7 +753,7 @@ live:
     const rows = getFilteredUsers();
     const tbody = $('users-tbody');
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="7" class="table-empty">No matching accounts.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="table-empty">No matching accounts. Adjust your filter or create a new user.</td></tr>';
       updateBulkBar();
       return;
     }
@@ -657,8 +769,13 @@ live:
         <tr>
           <td class="col-check"><input type="checkbox" class="user-row-check" data-uid="${u.id}" ${checked} aria-label="Select ${esc(u.username)}"></td>
           <td>
-            <div class="cell-primary mono">${esc(u.username)}</div>
-            <div class="cell-sub">${esc(u.display_name || u.note || '—')}</div>
+            <div class="user-cell">
+              <span class="row-avatar ${u.is_online ? 'is-online' : ''}" aria-hidden="true">${esc(initialLetter(u.display_name || u.username))}</span>
+              <div>
+                <div class="cell-primary mono">${esc(u.username)}</div>
+                <div class="cell-sub">${esc(u.display_name || u.note || 'Standard account')}</div>
+              </div>
+            </div>
           </td>
           <td>${badge}</td>
           <td class="tabular">${u.online_connections || 0} / ${u.max_devices}</td>
@@ -724,7 +841,7 @@ live:
     try {
       const data = await api(`/api/admin/users/${userId}/sessions`);
       const u = data.user || {};
-      $('sessions-subtitle').textContent = `${u.username} · Max ${u.max_devices} devices`;
+      $('sessions-subtitle').textContent = `${u.username}, max ${u.max_devices} devices`;
       const list = data.sessions || [];
       if (!list.length) {
         tbody.innerHTML = '<tr><td colspan="6" class="table-empty">No recorded sessions.</td></tr>';
@@ -732,10 +849,10 @@ live:
       }
       tbody.innerHTML = list.map((s) => `
         <tr>
-          <td>${esc(s.device_name || '—')}</td>
+          <td>${esc(s.device_name || 'Unknown')}</td>
           <td><span class="badge">${esc(s.platform || 'unknown')}</span></td>
-          <td class="mono">${esc(s.ip_address || '—')}</td>
-          <td class="tabular">${esc(s.app_version || '—')}</td>
+          <td class="mono">${esc(s.ip_address || 'N/A')}</td>
+          <td class="tabular">${esc(s.app_version || 'N/A')}</td>
           <td class="tabular">${esc(formatRelative(s.last_seen_at))}</td>
           <td>${s.revoked ? '<span class="badge badge-danger">Revoked</span>' : '<span class="badge badge-ok">Active</span>'}</td>
         </tr>
@@ -752,7 +869,7 @@ live:
     return Array.from(arr, (b) => chars[b % chars.length]).join('');
   }
 
-  // Access & GeoIP View
+  // Access & GeoIP
   async function loadAccessAndGeo() {
     try {
       const [rData, gData] = await Promise.all([
@@ -774,14 +891,14 @@ live:
     $('rules-count').textContent = `${rules.length} rule${rules.length === 1 ? '' : 's'}`;
     const tbody = $('rules-tbody');
     if (!rules.length) {
-      tbody.innerHTML = '<tr><td colspan="5" class="table-empty">No auto-login rules configured.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" class="table-empty">No auto-login rules configured yet.</td></tr>';
       return;
     }
     tbody.innerHTML = rules.map((r) => `
       <tr>
         <td><span class="badge badge-accent">${esc(r.rule_type.toUpperCase())}</span></td>
         <td class="mono cell-primary">${esc(r.value)}</td>
-        <td>${esc(r.label || '—')}</td>
+        <td>${esc(r.label || 'None')}</td>
         <td>${r.is_enabled ? '<span class="badge badge-ok">Active</span>' : '<span class="badge">Paused</span>'}</td>
         <td class="col-actions">
           <div class="row-actions">
@@ -823,7 +940,7 @@ live:
     $('rule-dialog').showModal();
   }
 
-  // Catalog Engine: Plugins
+  // Plugins
   async function loadPlugins() {
     try {
       const data = await api('/api/admin/plugins');
@@ -845,7 +962,7 @@ live:
     });
     const tbody = $('plugins-tbody');
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="7" class="table-empty">No matching plugins.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="table-empty">No matching plugins found.</td></tr>';
       return;
     }
     tbody.innerHTML = rows.map((p) => `
@@ -888,7 +1005,7 @@ live:
     $('plugin-dialog').showModal();
   }
 
-  // Catalog Engine: Hosted Databases
+  // Hosted Databases
   async function loadDatabases() {
     try {
       const data = await api('/api/admin/databases');
@@ -941,7 +1058,7 @@ live:
     $('db-dialog').showModal();
   }
 
-  // Catalog Engine: Automated Crawler
+  // Crawler
   async function loadCrawler() {
     try {
       const data = await api('/api/admin/crawler/status');
@@ -973,10 +1090,10 @@ live:
     $('cr-items').textContent = String(c.last_item_count || 0);
     $('cr-cats').textContent = String(c.last_cat_count || 0);
     $('cr-imdb').textContent = String(c.last_imdb_count || 0);
-    $('cr-duration').textContent = c.last_duration_ms ? `${(c.last_duration_ms / 1000).toFixed(1)}s` : '—';
-    $('cr-size').textContent = c.last_size_bytes ? formatBytes(c.last_size_bytes) : '—';
-    $('cr-next').textContent = c.next_run_at ? formatRelative(c.next_run_at) : 'Paused';
-    $('cr-proxy').textContent = c.active_proxy || '—';
+    $('cr-duration').textContent = c.last_duration_ms ? `${(c.last_duration_ms / 1000).toFixed(1)}s` : '0.0s';
+    $('cr-size').textContent = c.last_size_bytes ? formatBytes(c.last_size_bytes) : '0 B';
+    $('cr-next').textContent = c.next_run_at ? formatRelative(c.next_run_at) : 'Manual';
+    $('cr-proxy').textContent = c.active_proxy || 'direct';
     $('cr-last-success').textContent = c.last_success_at ? formatRelative(c.last_success_at) : 'Never';
 
     const errEl = $('cr-error');
@@ -1018,14 +1135,14 @@ live:
     }
   }
 
-  // Catalog Engine: Concord Core
+  // Concord Core
   async function loadConcord() {
     try {
       const data = await api('/api/admin/mihomo');
       state.concord = data;
       state.loaded.concord = true;
       $('concord-editor').value = data.content || '';
-      $('concord-meta').textContent = `Version ${data.version || 0} · SHA-256 ${shortHash(data.sha256)}`;
+      $('concord-meta').textContent = `Version ${data.version || 0}, SHA-256 ${shortHash(data.sha256)}`;
       $('concord-updated').textContent = data.updated_at ? `Updated ${formatRelative(data.updated_at)}` : 'Never updated';
       updateConcordEditorStats();
     } catch (err) {
@@ -1036,10 +1153,10 @@ live:
   function updateConcordEditorStats() {
     const txt = $('concord-editor').value || '';
     const lines = txt ? txt.split('\n').length : 0;
-    $('concord-stats').textContent = `${lines} lines · ${formatBytes(new Blob([txt]).size)}`;
+    $('concord-stats').textContent = `${lines} lines, ${formatBytes(new Blob([txt]).size)}`;
   }
 
-  // Audit Log View
+  // Audit Log
   async function loadAudit() {
     try {
       const params = new URLSearchParams({ limit: '150' });
@@ -1065,9 +1182,9 @@ live:
         <td class="tabular" title="${esc(formatDateTime(l.created_at))}">${esc(formatRelative(l.created_at))}</td>
         <td class="mono">${esc(l.actor)}</td>
         <td><span class="badge badge-accent mono">${esc(l.action)}</span></td>
-        <td class="mono">${esc(l.target || '—')}</td>
-        <td>${esc(l.detail || '—')}</td>
-        <td class="mono">${esc(l.ip_address || '—')}</td>
+        <td class="mono">${esc(l.target || 'None')}</td>
+        <td>${esc(l.detail || 'None')}</td>
+        <td class="mono">${esc(l.ip_address || 'N/A')}</td>
       </tr>
     `).join('');
   }
@@ -1078,15 +1195,15 @@ live:
       { label: 'Go to Overview', hint: '1', run: () => switchView('overview') },
       { label: 'Go to Users', hint: '2', run: () => switchView('users') },
       { label: 'Go to Access & GeoIP', hint: '3', run: () => switchView('access') },
-      { label: 'Go to Catalog Engine · Plugins', hint: '4', run: () => { switchView('catalog'); switchCatalogTab('plugins'); } },
-      { label: 'Go to Catalog Engine · Hosted Databases', hint: '', run: () => { switchView('catalog'); switchCatalogTab('databases'); } },
-      { label: 'Go to Catalog Engine · Automated Crawler', hint: '', run: () => { switchView('catalog'); switchCatalogTab('crawler'); } },
-      { label: 'Go to Catalog Engine · Concord Core', hint: '', run: () => { switchView('catalog'); switchCatalogTab('concord'); } },
+      { label: 'Go to Catalog Engine / Plugins', hint: '4', run: () => { switchView('catalog'); switchCatalogTab('plugins'); } },
+      { label: 'Go to Catalog Engine / Hosted Databases', hint: '', run: () => { switchView('catalog'); switchCatalogTab('databases'); } },
+      { label: 'Go to Catalog Engine / Automated Crawler', hint: '', run: () => { switchView('catalog'); switchCatalogTab('crawler'); } },
+      { label: 'Go to Catalog Engine / Concord Core', hint: '', run: () => { switchView('catalog'); switchCatalogTab('concord'); } },
       { label: 'Go to Audit Log', hint: '5', run: () => switchView('audit') },
       { label: 'Create New User', hint: 'Action', run: () => { switchView('users'); openUserDialog(null); } },
       { label: 'Create New Plugin', hint: 'Action', run: () => { switchView('catalog'); switchCatalogTab('plugins'); openPluginDialog(null); } },
       { label: 'Push Sync to All Live Clients', hint: 'Action', run: () => triggerBroadcast() },
-      { label: 'Toggle Color Theme', hint: 'Theme', run: () => $('theme-toggle-btn').click() },
+      { label: 'Toggle Light / Dark Theme', hint: 'Theme', run: () => $('theme-toggle-btn').click() },
     ];
   }
 
@@ -1145,6 +1262,35 @@ live:
   }
 
   function bindEvents() {
+    // Password visibility toggles
+    document.querySelectorAll('[data-toggle-pw]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const input = $(btn.dataset.togglePw);
+        if (!input) return;
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.dataset.visible = String(show);
+        btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      });
+    });
+
+    // Vault copy button with icon feedback
+    $('copy-vault-btn').addEventListener('click', async () => {
+      const btn = $('copy-vault-btn');
+      const val = $('health-vault').dataset.full || $('health-vault').textContent;
+      if (!val || val === 'None' || val === 'Pending') return;
+      await navigator.clipboard.writeText(val).catch(() => {});
+      btn.dataset.copied = 'true';
+      toast('Vault fingerprint copied', 'ok');
+      setTimeout(() => { btn.dataset.copied = 'false'; }, 1800);
+    });
+
+    // Topbar contextual CTA
+    $('topbar-cta-btn').addEventListener('click', () => {
+      const cta = VIEW_CTAS[state.view];
+      if (cta) cta.run();
+    });
+
     // Login
     $('login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1193,7 +1339,7 @@ live:
             new_password: $('pw-new').value,
           },
         });
-        $('password-dialog').close();
+        closeTopLayer($('password-dialog'));
         toast('Admin password updated', 'ok');
       } catch (err) {
         errEl.textContent = err.message;
@@ -1201,7 +1347,7 @@ live:
       }
     });
 
-    // Sidebar / Navigation
+    // Navigation
     $('sidebar-open-btn').addEventListener('click', () => setSidebarOpen(true));
     $('sidebar-close-btn').addEventListener('click', () => setSidebarOpen(false));
     $('sidebar-backdrop').addEventListener('click', () => setSidebarOpen(false));
@@ -1272,11 +1418,10 @@ live:
     $('live-tbody').addEventListener('click', async (e) => {
       const btn = e.target.closest('[data-kick-conn]');
       if (!btn) return;
-      const connId = btn.dataset.kickConn;
       const ok = await confirmAction('Kick Live Session', 'Disconnect this active client immediately?', 'Kick');
       if (!ok) return;
       try {
-        await api(`/api/admin/live/${encodeURIComponent(connId)}/kick`, { method: 'POST' });
+        await api(`/api/admin/live/${encodeURIComponent(btn.dataset.kickConn)}/kick`, { method: 'POST' });
         toast('Session disconnected', 'ok');
       } catch (err) {
         toast(err.message, 'error');
@@ -1304,8 +1449,7 @@ live:
       btn.addEventListener('click', () => {
         const days = Number(btn.dataset.expDays);
         if (days === 0) { $('u-expires').value = ''; return; }
-        const d = new Date(Date.now() + days * 86400 * 1000);
-        $('u-expires').value = d.toISOString().slice(0, 10);
+        $('u-expires').value = new Date(Date.now() + days * 86400 * 1000).toISOString().slice(0, 10);
       });
     });
     $('cred-copy-btn').addEventListener('click', async () => {
@@ -1429,7 +1573,7 @@ live:
           $('credentials-banner').hidden = false;
           toast('Account created', 'ok');
         }
-        $('user-dialog').close();
+        closeTopLayer($('user-dialog'));
         loadUsers();
         loadStats();
       } catch (err) {
@@ -1524,7 +1668,7 @@ live:
             is_enabled: $('r-edit-enabled').checked,
           },
         });
-        $('rule-dialog').close();
+        closeTopLayer($('rule-dialog'));
         toast('Access rule updated', 'ok');
         loadAccessAndGeo();
       } catch (err) {
@@ -1537,17 +1681,20 @@ live:
       const ip = $('geo-test-ip').value.trim();
       const box = $('geo-test-result');
       box.hidden = false;
+      box.className = 'verdict-box';
       box.textContent = 'Checking…';
       try {
         const res = await api(`/api/admin/geo/lookup?ip=${encodeURIComponent(ip)}`);
         const l = res.lookup || {};
+        box.classList.add(res.allowed ? 'is-allowed' : 'is-blocked');
         box.innerHTML = `
-          <div><strong>${res.allowed ? 'ALLOWED' : 'BLOCKED'}</strong> · <span class="mono">${esc(l.ip)}</span></div>
-          <div>Country: ${esc(l.country_code || '—')} ${esc(l.country_name || '')}</div>
-          <div>ASN: ${l.asn ? `AS${l.asn} ${esc(l.asn_org || '')}` : '—'}</div>
-          <div>Rule: ${res.matched_rule ? `${esc(res.matched_rule.value)} (${esc(res.matched_rule.label || res.matched_rule.rule_type)})` : 'No match'}</div>
+          <div><strong>${res.allowed ? 'ALLOWED' : 'BLOCKED'}</strong> <span class="mono">${esc(l.ip)}</span></div>
+          <div>Country: ${esc(l.country_code || 'Unknown')} ${esc(l.country_name || '')}</div>
+          <div>ASN: ${l.asn ? `AS${l.asn} ${esc(l.asn_org || '')}` : 'Unknown'}</div>
+          <div>Matched rule: ${res.matched_rule ? `${esc(res.matched_rule.value)} (${esc(res.matched_rule.label || res.matched_rule.rule_type)})` : 'None'}</div>
         `;
       } catch (err) {
+        box.classList.add('is-blocked');
         box.textContent = err.message;
       }
     });
@@ -1675,7 +1822,7 @@ live:
           await api('/api/admin/plugins', { method: 'POST', body });
           toast('Plugin created & pushed', 'ok');
         }
-        $('plugin-dialog').close();
+        closeTopLayer($('plugin-dialog'));
         loadPlugins();
       } catch (err) {
         errEl.textContent = err.message;
@@ -1773,7 +1920,7 @@ live:
             body: { new_filename: newFn, display_name: displayName, update_references: updateRefs },
           });
           const count = (res.updated_plugins || []).length;
-          toast(`Renamed database${count ? ` · updated ${count} plugin(s)` : ''}`, 'ok');
+          toast(`Renamed database${count ? `, updated ${count} plugin(s)` : ''}`, 'ok');
           state.loaded.plugins = false;
         } else {
           await api(`/api/admin/databases/${encodeURIComponent(oldFn)}`, {
@@ -1782,7 +1929,7 @@ live:
           });
           toast('Database metadata saved', 'ok');
         }
-        $('db-dialog').close();
+        closeTopLayer($('db-dialog'));
         loadDatabases();
       } catch (err) {
         errEl.textContent = err.message;
@@ -1842,7 +1989,7 @@ live:
           body: { content: $('concord-editor').value },
         });
         state.concord = rec;
-        $('concord-meta').textContent = `Version ${rec.version || 0} · SHA-256 ${shortHash(rec.sha256)}`;
+        $('concord-meta').textContent = `Version ${rec.version || 0}, SHA-256 ${shortHash(rec.sha256)}`;
         $('concord-updated').textContent = rec.updated_at ? `Updated ${formatRelative(rec.updated_at)}` : 'Updated just now';
         toast('Concord profile saved & pushed', 'ok');
       } catch (err) {

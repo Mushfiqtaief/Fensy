@@ -3,38 +3,48 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="color-scheme" content="light dark">
-  <script src="/theme-init.js?v=3.0"></script>
+  <meta name="color-scheme" content="dark">
+  <script src="/theme-init.js?v=4.0"></script>
   <title>Fensy Control Plane</title>
-  <link rel="stylesheet" href="/style.css?v=3.0">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4.0">
+  <link rel="preload" href="/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/style.css?v=4.1">
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to content</a>
 
   <!-- Authentication View -->
   <section id="login-view" class="auth-shell" aria-label="Administrator sign in">
+    <div class="auth-ambient" aria-hidden="true"></div>
     <div class="auth-card">
       <div class="auth-brand">
-        <svg class="brand-mark" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-          <rect width="28" height="28" rx="8" fill="currentColor"/>
-          <path d="M9 8.5h10v3H12.2v2.7h5.6v2.9h-5.6V20H9V8.5z" fill="var(--brand-glyph)"/>
-        </svg>
-        <span class="brand-name">Fensy</span>
+        <img src="/favicon.svg?v=4.0" alt="" width="38" height="38" class="brand-tile">
+        <div class="auth-brand-text">
+          <span class="brand-name">Fensy</span>
+          <span class="brand-sub">Control Plane</span>
+        </div>
       </div>
-      <h1 class="auth-title">Sign in to Control Plane</h1>
-      <p class="auth-sub">Administrator access only.</p>
+
+      <h1 class="auth-title">Administrator sign in</h1>
+      <p class="auth-desc">Authenticate to manage clients, access rules, plugins, and runtime sync.</p>
 
       <form id="login-form" class="form-stack" novalidate>
         <div class="field">
           <label for="login-username">Username</label>
-          <input id="login-username" name="username" type="text" autocomplete="username" required autofocus placeholder="admin">
+          <input id="login-username" name="username" type="text" class="input" autocomplete="username" required autofocus placeholder="admin">
         </div>
         <div class="field">
           <label for="login-password">Password</label>
-          <input id="login-password" name="password" type="password" autocomplete="current-password" required placeholder="••••••••">
+          <div class="input-with-action">
+            <input id="login-password" name="password" type="password" class="input" autocomplete="current-password" required placeholder="Enter password">
+            <button type="button" class="input-eye-btn" data-toggle-pw="login-password" aria-label="Show password">
+              <svg class="eye-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="eye-closed" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+            </button>
+          </div>
         </div>
         <p id="login-error" class="form-error" role="alert" hidden></p>
-        <button id="login-submit" type="submit" class="btn btn-primary btn-block">Sign in</button>
+        <button id="login-submit" type="submit" class="btn btn-primary btn-block btn-lg">Sign in</button>
       </form>
     </div>
   </section>
@@ -46,49 +56,57 @@
     <aside id="sidebar" class="sidebar" aria-label="Primary navigation">
       <div class="sidebar-header">
         <div class="brand-lockup">
-          <svg class="brand-mark" width="24" height="24" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-            <rect width="28" height="28" rx="8" fill="currentColor"/>
-            <path d="M9 8.5h10v3H12.2v2.7h5.6v2.9h-5.6V20H9V8.5z" fill="var(--brand-glyph)"/>
-          </svg>
+          <img src="/favicon.svg?v=4.0" alt="" width="28" height="28" class="brand-tile">
           <span class="brand-name">Fensy</span>
+          <span class="version-pill">v2.2</span>
         </div>
         <button id="sidebar-close-btn" type="button" class="icon-btn mobile-only" aria-label="Close navigation">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
       </div>
 
-      <nav class="nav-list">
-        <button type="button" class="nav-item is-active" data-nav="overview" aria-current="page">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
-          <span class="nav-label">Overview</span>
-          <span id="nav-badge-live" class="nav-badge is-live" hidden>0</span>
-        </button>
-        <button type="button" class="nav-item" data-nav="users">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          <span class="nav-label">Users</span>
-          <span id="nav-badge-users" class="nav-badge">0</span>
-        </button>
-        <button type="button" class="nav-item" data-nav="access">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          <span class="nav-label">Access &amp; GeoIP</span>
-        </button>
-        <button type="button" class="nav-item" data-nav="catalog">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
-          <span class="nav-label">Catalog Engine</span>
-        </button>
-        <button type="button" class="nav-item" data-nav="audit">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
-          <span class="nav-label">Audit Log</span>
-        </button>
+      <nav class="nav-groups">
+        <div class="nav-group">
+          <div class="nav-group-label">Operations</div>
+          <button type="button" class="nav-item is-active" data-nav="overview" aria-current="page">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+            <span class="nav-label">Overview</span>
+            <span id="nav-badge-live" class="nav-badge is-live" hidden>0</span>
+          </button>
+          <button type="button" class="nav-item" data-nav="users">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span class="nav-label">Users</span>
+            <span id="nav-badge-users" class="nav-badge">0</span>
+          </button>
+          <button type="button" class="nav-item" data-nav="access">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span class="nav-label">Access &amp; GeoIP</span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">Infrastructure</div>
+          <button type="button" class="nav-item" data-nav="catalog">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+            <span class="nav-label">Catalog Engine</span>
+          </button>
+          <button type="button" class="nav-item" data-nav="audit">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+            <span class="nav-label">Audit Log</span>
+          </button>
+        </div>
       </nav>
 
       <div class="sidebar-footer">
-        <div class="admin-pill">
+        <div class="admin-card">
           <span class="admin-avatar" id="admin-avatar" aria-hidden="true">A</span>
-          <span class="admin-name" id="admin-username">admin</span>
+          <div class="admin-meta">
+            <span class="admin-name" id="admin-username">admin</span>
+            <span class="admin-role">Administrator</span>
+          </div>
         </div>
         <div class="sidebar-actions">
-          <button id="theme-toggle-btn" type="button" class="icon-btn" aria-label="Toggle color theme" title="Toggle color theme">
+          <button id="theme-toggle-btn" type="button" class="icon-btn" aria-label="Toggle color theme" title="Switch light or dark theme">
             <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
             <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>
           </button>
@@ -117,91 +135,119 @@
 
         <div class="topbar-right">
           <button id="cmd-trigger-btn" type="button" class="cmd-trigger" aria-label="Open command palette">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-            <span class="cmd-trigger-text">Commands</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span class="cmd-trigger-text">Quick actions</span>
             <kbd>Ctrl K</kbd>
           </button>
-          <div id="topbar-actions" class="topbar-actions"></div>
+          <button id="topbar-cta-btn" type="button" class="btn btn-primary btn-sm">Push Sync</button>
         </div>
       </header>
 
       <main id="main-content" class="main-content">
         <!-- VIEW 1: OVERVIEW -->
         <section id="view-overview" class="view is-active" aria-label="Overview">
-          <div class="kpi-strip">
-            <div class="kpi-cell">
-              <span class="kpi-label">Live Users</span>
-              <span id="kpi-live-users" class="kpi-value tabular">0</span>
+          <div class="metric-deck">
+            <div class="metric-cell" id="kpi-live-card">
+              <div class="metric-head">
+                <span class="metric-label">Live Users</span>
+                <svg class="metric-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+              </div>
+              <span id="kpi-live-users" class="metric-value tabular">0</span>
+              <span class="metric-foot">Unique accounts online</span>
             </div>
-            <div class="kpi-cell">
-              <span class="kpi-label">Connections</span>
-              <span id="kpi-live-conns" class="kpi-value tabular">0</span>
+
+            <div class="metric-cell">
+              <div class="metric-head">
+                <span class="metric-label">Active Connections</span>
+                <svg class="metric-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+              </div>
+              <span id="kpi-live-conns" class="metric-value tabular">0</span>
+              <span class="metric-foot">Open QUIC streams</span>
             </div>
-            <div class="kpi-cell">
-              <span class="kpi-label">Accounts</span>
-              <span id="kpi-total-users" class="kpi-value tabular">0</span>
-              <span id="kpi-users-meta" class="kpi-meta tabular">0 active</span>
+
+            <div class="metric-cell">
+              <div class="metric-head">
+                <span class="metric-label">Total Accounts</span>
+                <svg class="metric-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+              </div>
+              <span id="kpi-total-users" class="metric-value tabular">0</span>
+              <span id="kpi-users-meta" class="metric-foot tabular">0 active</span>
             </div>
-            <div class="kpi-cell">
-              <span class="kpi-label">Active 24h</span>
-              <span id="kpi-active-24h" class="kpi-value tabular">0</span>
-              <span id="kpi-disabled-meta" class="kpi-meta tabular">0 disabled</span>
+
+            <div class="metric-cell">
+              <div class="metric-head">
+                <span class="metric-label">Active 24h</span>
+                <svg class="metric-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              </div>
+              <span id="kpi-active-24h" class="metric-value tabular">0</span>
+              <span id="kpi-disabled-meta" class="metric-foot tabular">0 disabled</span>
             </div>
           </div>
 
           <div class="overview-grid">
             <section class="panel telemetry-panel" aria-labelledby="telemetry-heading">
-              <div class="panel-header">
-                <h2 id="telemetry-heading" class="panel-title">Live Telemetry</h2>
-                <div class="telemetry-stats tabular">
-                  <span>Peak <strong id="telemetry-peak">0</strong></span>
-                  <span>Samples <strong id="telemetry-samples">0</strong></span>
+              <div class="panel-header panel-header-wrap">
+                <div>
+                  <h2 id="telemetry-heading" class="panel-title">Presence Stream</h2>
+                  <p class="panel-sub">Real-time connections and unique users over the last 60 minutes</p>
+                </div>
+                <div class="telemetry-legend tabular">
+                  <span class="legend-chip"><span class="legend-dot dot-teal" aria-hidden="true"></span>Connections</span>
+                  <span class="legend-chip"><span class="legend-dot dot-cyan" aria-hidden="true"></span>Users</span>
+                  <span class="legend-stat">Peak <strong id="telemetry-peak">0</strong></span>
+                  <span class="legend-stat">Samples <strong id="telemetry-samples">0</strong></span>
                 </div>
               </div>
               <div class="chart-stage" id="telemetry-stage">
-                <svg id="telemetry-svg" class="telemetry-svg" viewBox="0 0 640 190" role="img" aria-label="Live users and connections over the last 60 minutes"></svg>
+                <svg id="telemetry-svg" class="telemetry-svg" viewBox="0 0 680 220" role="img" aria-label="Live users and connections over the last 60 minutes"></svg>
                 <div id="telemetry-tooltip" class="chart-tooltip tabular" hidden></div>
-                <div id="telemetry-empty" class="chart-empty" hidden>Recording live samples as clients connect.</div>
+                <div id="telemetry-empty" class="chart-empty" hidden>Collecting live samples as clients connect.</div>
               </div>
             </section>
 
             <section class="panel health-panel" aria-labelledby="health-heading">
               <div class="panel-header">
-                <h2 id="health-heading" class="panel-title">System Health</h2>
+                <h2 id="health-heading" class="panel-title">Runtime &amp; Vault</h2>
                 <button id="broadcast-btn" type="button" class="btn btn-secondary btn-sm">Push Sync</button>
               </div>
               <dl class="health-list">
                 <div class="health-row">
                   <dt>Uptime</dt>
-                  <dd id="health-uptime" class="tabular">—</dd>
+                  <dd id="health-uptime" class="tabular">Pending</dd>
                 </div>
                 <div class="health-row">
                   <dt>Memory</dt>
-                  <dd id="health-memory" class="tabular">—</dd>
+                  <dd id="health-memory" class="tabular">0 B</dd>
                 </div>
                 <div class="health-row">
                   <dt>Goroutines</dt>
-                  <dd id="health-goroutines" class="tabular">—</dd>
+                  <dd id="health-goroutines" class="tabular">0</dd>
                 </div>
                 <div class="health-row">
-                  <dt>Vault</dt>
-                  <dd id="health-vault" class="mono">—</dd>
+                  <dt>Vault Key</dt>
+                  <dd class="dd-copy">
+                    <span id="health-vault" class="mono">Pending</span>
+                    <button id="copy-vault-btn" type="button" class="mini-copy-btn" aria-label="Copy vault fingerprint" title="Copy fingerprint">
+                      <svg class="copy-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                      <svg class="check-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                    </button>
+                  </dd>
                 </div>
                 <div class="health-row">
-                  <dt>Ledger</dt>
-                  <dd id="health-ledger" class="tabular">—</dd>
+                  <dt>Config Ledger</dt>
+                  <dd id="health-ledger" class="tabular">Height 0</dd>
                 </div>
                 <div class="health-row">
                   <dt>Plugins</dt>
-                  <dd id="health-plugins" class="tabular">—</dd>
+                  <dd id="health-plugins" class="tabular">0 / 0</dd>
                 </div>
                 <div class="health-row">
                   <dt>Hosted DBs</dt>
-                  <dd id="health-dbs" class="tabular">—</dd>
+                  <dd id="health-dbs" class="tabular">0</dd>
                 </div>
                 <div class="health-row">
-                  <dt>GeoIP</dt>
-                  <dd id="health-geo">—</dd>
+                  <dt>GeoIP MMDB</dt>
+                  <dd id="health-geo"><span class="badge">Checking</span></dd>
                 </div>
               </dl>
             </section>
@@ -238,7 +284,7 @@
                     </tr>
                   </thead>
                   <tbody id="live-tbody">
-                    <tr><td colspan="6" class="table-empty">No live client connections.</td></tr>
+                    <tr><td colspan="6" class="table-empty">No live client connections right now.</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -249,7 +295,7 @@
                 <h2 id="recent-activity-heading" class="panel-title">Recent Activity</h2>
                 <button id="recent-activity-all-btn" type="button" class="btn btn-ghost btn-sm">View all</button>
               </div>
-              <ul id="recent-activity-list" class="activity-list">
+              <ul id="recent-activity-list" class="activity-timeline">
                 <li class="activity-empty">No activity recorded yet.</li>
               </ul>
             </section>
@@ -260,11 +306,11 @@
         <section id="view-users" class="view" aria-label="Users" hidden>
           <div id="credentials-banner" class="notice-banner" role="status" hidden>
             <div class="notice-content">
-              <strong>Account created:</strong>
-              <span>User <code id="cred-username"></code> · Password <code id="cred-password"></code></span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              <span>Created <code id="cred-username"></code> with password <code id="cred-password"></code></span>
             </div>
             <div class="notice-actions">
-              <button id="cred-copy-btn" type="button" class="btn btn-secondary btn-sm">Copy</button>
+              <button id="cred-copy-btn" type="button" class="btn btn-secondary btn-sm">Copy credentials</button>
               <button id="cred-dismiss-btn" type="button" class="icon-btn" aria-label="Dismiss credentials banner">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
               </button>
@@ -356,7 +402,7 @@
                     </tr>
                   </thead>
                   <tbody id="rules-tbody">
-                    <tr><td colspan="5" class="table-empty">No rules configured.</td></tr>
+                    <tr><td colspan="5" class="table-empty">No rules configured yet.</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -365,9 +411,10 @@
             <div class="stack-col">
               <section class="panel" aria-labelledby="tester-heading">
                 <h2 id="tester-heading" class="panel-title">IP Rule Tester</h2>
+                <p class="panel-sub">Simulate auto-login evaluation against live rules and MMDB tables.</p>
                 <form id="geo-test-form" class="tester-form">
                   <input id="geo-test-ip" type="text" class="input input-sm mono" placeholder="103.108.140.1" aria-label="IP address to test">
-                  <button type="submit" class="btn btn-secondary btn-sm">Test</button>
+                  <button type="submit" class="btn btn-secondary btn-sm">Test IP</button>
                 </form>
                 <div id="geo-test-result" class="verdict-box" hidden></div>
               </section>
@@ -380,15 +427,15 @@
                 <dl class="health-list">
                   <div class="health-row">
                     <dt>Country DB</dt>
-                    <dd id="geo-country-status" class="tabular">—</dd>
+                    <dd id="geo-country-status" class="tabular">Pending</dd>
                   </div>
                   <div class="health-row">
                     <dt>ASN DB</dt>
-                    <dd id="geo-asn-status" class="tabular">—</dd>
+                    <dd id="geo-asn-status" class="tabular">Pending</dd>
                   </div>
                   <div class="health-row">
                     <dt>Last Sync</dt>
-                    <dd id="geo-last-sync" class="tabular">—</dd>
+                    <dd id="geo-last-sync" class="tabular">Never</dd>
                   </div>
                 </dl>
                 <p id="geo-last-error" class="form-error" hidden></p>
@@ -423,10 +470,22 @@
         <!-- VIEW 4: CATALOG ENGINE -->
         <section id="view-catalog" class="view" aria-label="Catalog Engine" hidden>
           <div class="subtab-bar" role="tablist" aria-label="Catalog Engine sections">
-            <button type="button" class="subtab is-active" role="tab" aria-selected="true" data-catalog-tab="plugins">Plugins</button>
-            <button type="button" class="subtab" role="tab" aria-selected="false" data-catalog-tab="databases">Hosted Databases</button>
-            <button type="button" class="subtab" role="tab" aria-selected="false" data-catalog-tab="crawler">Automated Crawler</button>
-            <button type="button" class="subtab" role="tab" aria-selected="false" data-catalog-tab="concord">Concord Core</button>
+            <button type="button" class="subtab is-active" role="tab" aria-selected="true" data-catalog-tab="plugins">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+              <span>Plugins</span>
+            </button>
+            <button type="button" class="subtab" role="tab" aria-selected="false" data-catalog-tab="databases">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+              <span>Hosted Databases</span>
+            </button>
+            <button type="button" class="subtab" role="tab" aria-selected="false" data-catalog-tab="crawler">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              <span>Automated Crawler</span>
+            </button>
+            <button type="button" class="subtab" role="tab" aria-selected="false" data-catalog-tab="concord">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              <span>Concord Core</span>
+            </button>
           </div>
 
           <!-- Sub-tab: Plugins -->
@@ -463,7 +522,7 @@
                     </tr>
                   </thead>
                   <tbody id="plugins-tbody">
-                    <tr><td colspan="7" class="table-empty">No plugins configured.</td></tr>
+                    <tr><td colspan="7" class="table-empty">No plugins configured yet.</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -476,6 +535,7 @@
               <form id="db-upload-form" class="upload-bar">
                 <label class="file-picker">
                   <input id="db-file-input" type="file" accept=".db,.gz,.zst" required>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                   <span id="db-file-label">Choose .db / .db.gz / .db.zst</span>
                 </label>
                 <input id="db-display-name" type="text" class="input input-sm" placeholder="Display label (optional)" aria-label="Database display label">
@@ -530,28 +590,28 @@
                 <div class="mini-kpi"><span>Items</span><strong id="cr-items" class="tabular">0</strong></div>
                 <div class="mini-kpi"><span>Categories</span><strong id="cr-cats" class="tabular">0</strong></div>
                 <div class="mini-kpi"><span>IMDb</span><strong id="cr-imdb" class="tabular">0</strong></div>
-                <div class="mini-kpi"><span>Duration</span><strong id="cr-duration" class="tabular">—</strong></div>
-                <div class="mini-kpi"><span>Size</span><strong id="cr-size" class="tabular">—</strong></div>
-                <div class="mini-kpi"><span>Next Run</span><strong id="cr-next" class="tabular">—</strong></div>
+                <div class="mini-kpi"><span>Duration</span><strong id="cr-duration" class="tabular">0.0s</strong></div>
+                <div class="mini-kpi"><span>Size</span><strong id="cr-size" class="tabular">0 B</strong></div>
+                <div class="mini-kpi"><span>Next Run</span><strong id="cr-next" class="tabular">Manual</strong></div>
               </div>
 
               <div class="crawler-meta-row">
-                <span>Proxy: <code id="cr-proxy">—</code></span>
-                <span>Last Success: <span id="cr-last-success" class="tabular">—</span></span>
+                <span>Proxy: <code id="cr-proxy">direct</code></span>
+                <span>Last Success: <span id="cr-last-success" class="tabular">Never</span></span>
               </div>
 
               <p id="cr-error" class="form-error" hidden></p>
 
               <div class="log-terminal-wrap">
                 <div class="log-terminal-bar">
-                  <span>Crawler Log</span>
+                  <span>Crawler Output</span>
                   <button id="cr-copy-logs-btn" type="button" class="btn btn-ghost btn-sm">Copy Logs</button>
                 </div>
                 <pre id="cr-logs" class="log-terminal" tabindex="0" role="region" aria-label="Crawler log output"><code>No logs yet.</code></pre>
               </div>
 
               <details class="disclosure">
-                <summary>Crawler schedule &amp; source settings</summary>
+                <summary>Schedule &amp; source settings</summary>
                 <form id="crawler-settings-form" class="form-grid disclosure-body">
                   <label class="checkbox-row span-full">
                     <input id="cr-enabled" type="checkbox">
@@ -595,7 +655,7 @@
               <div class="panel-header panel-header-wrap">
                 <div>
                   <h2 class="panel-title">Concord Routing Core</h2>
-                  <p class="panel-meta mono" id="concord-meta">Version — · SHA-256 —</p>
+                  <p class="panel-sub mono" id="concord-meta">Version 0, SHA-256 pending</p>
                 </div>
                 <div class="inline-controls">
                   <button id="concord-broadcast-btn" type="button" class="btn btn-secondary btn-sm">Broadcast Sync</button>
@@ -604,7 +664,7 @@
               </div>
               <textarea id="concord-editor" class="code-editor" spellcheck="false" aria-label="Concord routing YAML configuration" placeholder="# Paste Concord / Clash-compatible YAML profile here"></textarea>
               <div class="editor-footer tabular">
-                <span id="concord-stats">0 lines · 0 B</span>
+                <span id="concord-stats">0 lines, 0 B</span>
                 <span id="concord-updated">Never updated</span>
               </div>
             </div>
@@ -646,7 +706,7 @@
                   </tr>
                 </thead>
                 <tbody id="audit-tbody">
-                  <tr><td colspan="6" class="table-empty">No audit events recorded.</td></tr>
+                  <tr><td colspan="6" class="table-empty">No audit events recorded yet.</td></tr>
                 </tbody>
               </table>
             </div>
@@ -677,7 +737,7 @@
         <div class="field">
           <div class="label-row">
             <label for="u-password">Password</label>
-            <button id="u-gen-pass-btn" type="button" class="link-btn">Generate</button>
+            <button id="u-gen-pass-btn" type="button" class="link-btn">Generate strong password</button>
           </div>
           <input id="u-password" type="text" class="input mono" autocomplete="new-password" placeholder="Leave blank to keep current">
         </div>
@@ -692,9 +752,9 @@
           </div>
         </div>
         <div class="preset-row">
-          <button type="button" class="chip-btn" data-exp-days="7">+7d</button>
-          <button type="button" class="chip-btn" data-exp-days="30">+30d</button>
-          <button type="button" class="chip-btn" data-exp-days="90">+90d</button>
+          <button type="button" class="chip-btn" data-exp-days="7">+7 days</button>
+          <button type="button" class="chip-btn" data-exp-days="30">+30 days</button>
+          <button type="button" class="chip-btn" data-exp-days="90">+90 days</button>
           <button type="button" class="chip-btn" data-exp-days="0">Clear</button>
         </div>
         <div class="field">
@@ -716,7 +776,7 @@
       <div class="modal-header">
         <div>
           <h1 id="sessions-dialog-title" class="modal-title">Device Sessions</h1>
-          <p id="sessions-subtitle" class="panel-meta"></p>
+          <p id="sessions-subtitle" class="panel-sub"></p>
         </div>
         <button type="button" class="icon-btn" data-close-dialog aria-label="Close">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -778,8 +838,8 @@
         </div>
 
         <div class="studio-helpers">
-          <button type="button" class="btn btn-secondary btn-sm" data-plugin-tpl="movie">Template: Movie JSON</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-plugin-tpl="livetv">Template: Live TV HTML</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-plugin-tpl="movie">Movie JSON template</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-plugin-tpl="livetv">Live TV template</button>
           <label class="btn btn-secondary btn-sm file-btn">
             <input id="p-file-import" type="file" accept=".yaml,.yml">
             <span>Import .yaml</span>
@@ -876,11 +936,23 @@
       <div class="modal-body form-stack">
         <div class="field">
           <label for="pw-current">Current Password</label>
-          <input id="pw-current" type="password" class="input" autocomplete="current-password" required>
+          <div class="input-with-action">
+            <input id="pw-current" type="password" class="input" autocomplete="current-password" required>
+            <button type="button" class="input-eye-btn" data-toggle-pw="pw-current" aria-label="Show current password">
+              <svg class="eye-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="eye-closed" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+            </button>
+          </div>
         </div>
         <div class="field">
           <label for="pw-new">New Password</label>
-          <input id="pw-new" type="password" class="input" autocomplete="new-password" minlength="6" required>
+          <div class="input-with-action">
+            <input id="pw-new" type="password" class="input" autocomplete="new-password" minlength="6" required>
+            <button type="button" class="input-eye-btn" data-toggle-pw="pw-new" aria-label="Show new password">
+              <svg class="eye-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="eye-closed" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+            </button>
+          </div>
         </div>
         <p id="pw-form-error" class="form-error" role="alert" hidden></p>
       </div>
@@ -907,8 +979,8 @@
     </form>
   </dialog>
 
-  <!-- MODAL: Command Palette -->
-  <dialog id="cmd-dialog" class="modal modal-cmd" closedby="any" aria-label="Command palette">
+  <!-- MODAL: Command Palette (Instant — no animation per keyboard-shortcut UX) -->
+  <dialog id="cmd-dialog" class="modal modal-cmd modal-instant" closedby="any" aria-label="Command palette">
     <div class="cmd-surface">
       <input id="cmd-input" type="search" class="cmd-input" placeholder="Jump to view or run action…" autocomplete="off">
       <ul id="cmd-list" class="cmd-list" role="listbox"></ul>
@@ -917,6 +989,6 @@
 
   <div id="toast-stack" class="toast-stack" role="status" aria-live="polite"></div>
 
-  <script src="/app.js?v=3.0"></script>
+  <script src="/app.js?v=4.1"></script>
 </body>
 </html>

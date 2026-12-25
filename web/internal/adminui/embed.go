@@ -2,5 +2,5 @@ package adminui
 
 import "embed"
 
-//go:embed static/*
+//go:embed all:static
 var StaticFiles embed.FS
