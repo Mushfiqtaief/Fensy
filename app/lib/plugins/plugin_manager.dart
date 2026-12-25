@@ -18,6 +18,8 @@ class PluginManager {
   static const prefActiveSourceKey = 'fensy_active_plugin_id';
   static const prefEnabledSourcesKey = 'fensy_enabled_plugin_ids';
   static const prefPrimarySourceKey = 'fensy_primary_plugin_id';
+  static const prefPrimaryMovieSourceKey = 'fensy_primary_movie_plugin_id';
+  static const prefPrimaryLiveTvSourceKey = 'fensy_primary_livetv_plugin_id';
   static const _prefMultiPluginMigratedKey = 'fensy_multi_plugin_v1';
   static const _pluginRegistryFilename = '.plugin_registry.fsv';
   static const _pluginRegistryLabel = 'fensy-plugin-registry-v1';
@@ -26,17 +28,81 @@ class PluginManager {
   final Map<String, ContentSource> _sources = {};
   final Map<String, String> _sourceSha256 = {};
   final Set<String> _enabledPluginIds = {};
-  String? _primarySourceId;
+  String? _primaryMovieSourceId;
+  String? _primaryLiveTvSourceId;
 
   List<ContentSource> get sources => _sources.values.toList();
   Set<String> get enabledPluginIds => Set.unmodifiable(_enabledPluginIds);
   List<ContentSource> get enabledSources =>
       _sources.values.where((s) => _enabledPluginIds.contains(s.manifest.id)).toList();
 
+  List<ContentSource> sourcesForCategory({required bool isLiveTv}) =>
+      _sources.values.where((s) => s.manifest.isLiveTv == isLiveTv).toList();
+
+  List<ContentSource> enabledSourcesForCategory({required bool isLiveTv}) =>
+      enabledSources.where((s) => s.manifest.isLiveTv == isLiveTv).toList();
+
+  ContentSource? primarySourceForCategory({required bool isLiveTv}) {
+    final preferredId =
+        isLiveTv ? _primaryLiveTvSourceId : _primaryMovieSourceId;
+    final preferred = preferredId != null ? _sources[preferredId] : null;
+    if (preferred != null &&
+        preferred.manifest.isLiveTv == isLiveTv &&
+        _enabledPluginIds.contains(preferred.manifest.id)) {
+      return preferred;
+    }
+    return enabledSourcesForCategory(isLiveTv: isLiveTv).firstOrNull ??
+        sourcesForCategory(isLiveTv: isLiveTv).firstOrNull;
+  }
+
+  ContentSource? primarySourceForMode(AppContentMode mode) =>
+      primarySourceForCategory(isLiveTv: mode == AppContentMode.liveTv);
+
+  bool isPrimaryInCategory(String sourceId) {
+    final source = _sources[sourceId];
+    if (source == null) return false;
+    return primarySourceForCategory(isLiveTv: source.manifest.isLiveTv)
+            ?.manifest
+            .id ==
+        sourceId;
+  }
+
+  Map<AppContentMode, String?> get categoryPrimaryIds => {
+        AppContentMode.movie:
+            primarySourceForCategory(isLiveTv: false)?.manifest.id,
+        AppContentMode.liveTv:
+            primarySourceForCategory(isLiveTv: true)?.manifest.id,
+      };
+
   ContentSource? get primarySource =>
-      _sources[_primarySourceId] ?? enabledSources.firstOrNull ?? _sources.values.firstOrNull;
+      primarySourceForCategory(isLiveTv: false) ??
+      primarySourceForCategory(isLiveTv: true);
 
   ContentSource? get activeSource => primarySource;
+
+  void _reconcilePrimaryIds() {
+    if (_primaryMovieSourceId != null) {
+      final s = _sources[_primaryMovieSourceId];
+      if (s == null || s.manifest.isLiveTv || !_enabledPluginIds.contains(s.manifest.id)) {
+        _primaryMovieSourceId =
+            enabledSourcesForCategory(isLiveTv: false).firstOrNull?.manifest.id;
+      }
+    } else {
+      _primaryMovieSourceId =
+          enabledSourcesForCategory(isLiveTv: false).firstOrNull?.manifest.id;
+    }
+
+    if (_primaryLiveTvSourceId != null) {
+      final s = _sources[_primaryLiveTvSourceId];
+      if (s == null || !s.manifest.isLiveTv || !_enabledPluginIds.contains(s.manifest.id)) {
+        _primaryLiveTvSourceId =
+            enabledSourcesForCategory(isLiveTv: true).firstOrNull?.manifest.id;
+      }
+    } else {
+      _primaryLiveTvSourceId =
+          enabledSourcesForCategory(isLiveTv: true).firstOrNull?.manifest.id;
+    }
+  }
 
   ContentSource? getSource(String? sourceId) =>
       sourceId != null ? _sources[sourceId] : null;
@@ -211,17 +277,43 @@ class PluginManager {
         _enabledPluginIds.addAll(_sources.keys);
       }
 
-      final savedPrimary = prefs.getString(prefPrimarySourceKey) ??
+      final legacyPrimary = prefs.getString(prefPrimarySourceKey) ??
           prefs.getString(prefActiveSourceKey);
-      if (savedPrimary != null && _sources.containsKey(savedPrimary)) {
-        _primarySourceId = savedPrimary;
-        _enabledPluginIds.add(savedPrimary);
-      } else {
-        _primarySourceId = _enabledPluginIds.firstOrNull ?? _sources.keys.firstOrNull;
+      final savedMoviePrimary = prefs.getString(prefPrimaryMovieSourceKey);
+      final savedLivePrimary = prefs.getString(prefPrimaryLiveTvSourceKey);
+
+      if (savedMoviePrimary != null) {
+        final s = _sources[savedMoviePrimary];
+        if (s != null && !s.manifest.isLiveTv) {
+          _primaryMovieSourceId = savedMoviePrimary;
+          _enabledPluginIds.add(savedMoviePrimary);
+        }
+      } else if (legacyPrimary != null) {
+        final s = _sources[legacyPrimary];
+        if (s != null && !s.manifest.isLiveTv) {
+          _primaryMovieSourceId = legacyPrimary;
+          _enabledPluginIds.add(legacyPrimary);
+        }
       }
+
+      if (savedLivePrimary != null) {
+        final s = _sources[savedLivePrimary];
+        if (s != null && s.manifest.isLiveTv) {
+          _primaryLiveTvSourceId = savedLivePrimary;
+          _enabledPluginIds.add(savedLivePrimary);
+        }
+      } else if (legacyPrimary != null) {
+        final s = _sources[legacyPrimary];
+        if (s != null && s.manifest.isLiveTv) {
+          _primaryLiveTvSourceId = legacyPrimary;
+          _enabledPluginIds.add(legacyPrimary);
+        }
+      }
+
+      _reconcilePrimaryIds();
     } catch (_) {
       _enabledPluginIds.addAll(_sources.keys);
-      _primarySourceId = _sources.keys.firstOrNull;
+      _reconcilePrimaryIds();
     }
   }
 
@@ -235,29 +327,47 @@ class PluginManager {
     _sources[source.manifest.id] = source;
     // Auto-enable newly imported/registered plugins by default
     _enabledPluginIds.add(source.manifest.id);
-    _primarySourceId ??= source.manifest.id;
+    if (source.manifest.isLiveTv) {
+      _primaryLiveTvSourceId ??= source.manifest.id;
+    } else {
+      _primaryMovieSourceId ??= source.manifest.id;
+    }
+    _reconcilePrimaryIds();
   }
 
   void setPluginEnabled(String sourceId, bool enabled) {
-    if (!_sources.containsKey(sourceId)) return;
+    final source = _sources[sourceId];
+    if (source == null) return;
     if (enabled) {
       _enabledPluginIds.add(sourceId);
-      _primarySourceId ??= sourceId;
+      if (source.manifest.isLiveTv) {
+        _primaryLiveTvSourceId ??= sourceId;
+      } else {
+        _primaryMovieSourceId ??= sourceId;
+      }
     } else {
       _enabledPluginIds.remove(sourceId);
-      if (_primarySourceId == sourceId) {
-        _primarySourceId = _enabledPluginIds.firstOrNull;
+      if (source.manifest.isLiveTv && _primaryLiveTvSourceId == sourceId) {
+        _primaryLiveTvSourceId =
+            enabledSourcesForCategory(isLiveTv: true).firstOrNull?.manifest.id;
+      } else if (!source.manifest.isLiveTv && _primaryMovieSourceId == sourceId) {
+        _primaryMovieSourceId =
+            enabledSourcesForCategory(isLiveTv: false).firstOrNull?.manifest.id;
       }
     }
     _persistSelection();
   }
 
   void setPrimarySource(String sourceId) {
-    if (_sources.containsKey(sourceId)) {
-      _primarySourceId = sourceId;
-      _enabledPluginIds.add(sourceId);
-      _persistSelection();
+    final source = _sources[sourceId];
+    if (source == null) return;
+    if (source.manifest.isLiveTv) {
+      _primaryLiveTvSourceId = sourceId;
+    } else {
+      _primaryMovieSourceId = sourceId;
     }
+    _enabledPluginIds.add(sourceId);
+    _persistSelection();
   }
 
   void setActiveSource(String sourceId) => setPrimarySource(sourceId);
@@ -265,9 +375,20 @@ class PluginManager {
   void _persistSelection() {
     SharedPreferences.getInstance().then((prefs) {
       prefs.setStringList(prefEnabledSourcesKey, _enabledPluginIds.toList());
-      if (_primarySourceId != null) {
-        prefs.setString(prefPrimarySourceKey, _primarySourceId!);
-        prefs.setString(prefActiveSourceKey, _primarySourceId!);
+      if (_primaryMovieSourceId != null) {
+        prefs.setString(prefPrimaryMovieSourceKey, _primaryMovieSourceId!);
+      } else {
+        prefs.remove(prefPrimaryMovieSourceKey);
+      }
+      if (_primaryLiveTvSourceId != null) {
+        prefs.setString(prefPrimaryLiveTvSourceKey, _primaryLiveTvSourceId!);
+      } else {
+        prefs.remove(prefPrimaryLiveTvSourceKey);
+      }
+      final fallbackPrimary = primarySource?.manifest.id;
+      if (fallbackPrimary != null) {
+        prefs.setString(prefPrimarySourceKey, fallbackPrimary);
+        prefs.setString(prefActiveSourceKey, fallbackPrimary);
       } else {
         prefs.remove(prefPrimarySourceKey);
         prefs.remove(prefActiveSourceKey);
@@ -288,9 +409,13 @@ class PluginManager {
       removed?.close();
     } catch (_) {}
     _enabledPluginIds.remove(sourceId);
-    if (_primarySourceId == sourceId) {
-      _primarySourceId = _enabledPluginIds.firstOrNull ?? _sources.keys.firstOrNull;
+    if (_primaryMovieSourceId == sourceId) {
+      _primaryMovieSourceId = null;
     }
+    if (_primaryLiveTvSourceId == sourceId) {
+      _primaryLiveTvSourceId = null;
+    }
+    _reconcilePrimaryIds();
     _persistSelection();
     try {
       final pluginsDir = Directory(await AppPaths.pluginsDir);
@@ -343,8 +468,13 @@ class PluginManager {
       try {
         removed?.close();
       } catch (_) {}
-      if (_primarySourceId == sourceId) {
-        _primarySourceId = source.manifest.id;
+      if (_primaryMovieSourceId == sourceId) {
+        _primaryMovieSourceId =
+            source.manifest.isLiveTv ? null : source.manifest.id;
+      }
+      if (_primaryLiveTvSourceId == sourceId) {
+        _primaryLiveTvSourceId =
+            source.manifest.isLiveTv ? source.manifest.id : null;
       }
       if (_enabledPluginIds.remove(sourceId)) {
         _enabledPluginIds.add(source.manifest.id);
@@ -524,32 +654,56 @@ final modePluginIdsProvider = Provider<Set<String>>((ref) {
   return ref.watch(modeSourcesProvider).map((s) => s.manifest.id).toSet();
 });
 
+class CategoryPrimaryIdsNotifier
+    extends StateNotifier<Map<AppContentMode, String?>> {
+  final PluginManager _manager;
+  CategoryPrimaryIdsNotifier(this._manager)
+      : super(_manager.categoryPrimaryIds);
+
+  void refresh() {
+    state = _manager.categoryPrimaryIds;
+  }
+}
+
+final categoryPrimaryIdsProvider = StateNotifierProvider<
+    CategoryPrimaryIdsNotifier, Map<AppContentMode, String?>>((ref) {
+  return CategoryPrimaryIdsNotifier(PluginManager.instance);
+});
+
 class PrimarySourceNotifier extends StateNotifier<ContentSource?> {
   final PluginManager _manager;
-  PrimarySourceNotifier(this._manager) : super(_manager.primarySource);
+  final Ref _ref;
+  PrimarySourceNotifier(this._manager, this._ref)
+      : super(_manager.primarySource);
 
   void setPrimary(String pluginId) {
     _manager.setPrimarySource(pluginId);
     state = _manager.primarySource;
+    _ref.read(categoryPrimaryIdsProvider.notifier).refresh();
   }
 
   void refresh() {
     state = _manager.primarySource;
+    _ref.read(categoryPrimaryIdsProvider.notifier).refresh();
   }
 }
 
 final primarySourceProvider =
     StateNotifierProvider<PrimarySourceNotifier, ContentSource?>((ref) {
-  return PrimarySourceNotifier(PluginManager.instance);
+  return PrimarySourceNotifier(PluginManager.instance, ref);
 });
 
 final modePrimarySourceProvider = Provider<ContentSource?>((ref) {
   final mode = ref.watch(appModeProvider);
-  final primary = ref.watch(primarySourceProvider);
+  final primaryIds = ref.watch(categoryPrimaryIdsProvider);
+  ref.watch(primarySourceProvider);
   final modeSources = ref.watch(modeSourcesProvider);
-  final wantLive = mode == AppContentMode.liveTv;
-  if (primary != null && primary.manifest.isLiveTv == wantLive) {
-    return primary;
+  final preferredId = primaryIds[mode];
+  if (preferredId != null) {
+    final match = modeSources
+        .where((s) => s.manifest.id == preferredId)
+        .firstOrNull;
+    if (match != null) return match;
   }
   return modeSources.firstOrNull;
 });

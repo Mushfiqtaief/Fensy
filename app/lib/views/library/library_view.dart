@@ -1114,19 +1114,20 @@ class _LibraryViewState extends ConsumerState<LibraryView>
     bool hasContinueWatching,
     ColorScheme colorScheme,
     bool isLiveTvMode,
-    bool isInitialDbSyncing,
+    bool isHomeLoading,
   ) {
-    final showHero = !isLiveTvMode &&
-        !_loadingCatalog &&
-        !_loadingCategories &&
-        _items.isNotEmpty;
-    final heroCount = !showHero
+    final showHeroContent =
+        !isLiveTvMode && !isHomeLoading && _items.isNotEmpty;
+    final showHeroSkeleton =
+        !isLiveTvMode && isHomeLoading && _items.isEmpty && _error == null;
+    final heroCount = !showHeroContent
         ? 0
         : (_items.length >= 16
             ? 5
             : (_items.length >= 10 ? 3 : (_items.isNotEmpty ? 1 : 0)));
-    final heroItems =
-        showHero ? _items.take(heroCount).toList() : const <MediaItem>[];
+    final heroItems = showHeroContent
+        ? _items.take(heroCount).toList()
+        : const <MediaItem>[];
     final remaining = _items.length > heroItems.length
         ? _items.sublist(heroItems.length)
         : const <MediaItem>[];
@@ -1171,21 +1172,28 @@ class _LibraryViewState extends ConsumerState<LibraryView>
             cacheExtent: 900,
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              // Edge-to-edge Figma Hybrid Hero Spotlight Carousel (Movies/Series mode)
-              if (heroItems.isNotEmpty) ...[
+              // Locked Hero Slot (Movies/Series mode): renders exact-height
+              // skeleton during load so content below never jumps vertically.
+              if (showHeroContent || showHeroSkeleton) ...[
                 SliverToBoxAdapter(
-                  child: HomeHeroBanner(
-                    key: const ValueKey('home_hero_banner'),
-                    items: heroItems,
-                    topSafePadding: context.contentTopPadding,
-                    horizontalGutter: hPad,
-                    onPlay: _openItem,
-                  ),
+                  child: showHeroContent
+                      ? HomeHeroBanner(
+                          key: const ValueKey('home_hero_banner'),
+                          items: heroItems,
+                          topSafePadding: context.contentTopPadding,
+                          horizontalGutter: hPad,
+                          onPlay: _openItem,
+                        )
+                      : HomeHeroBannerSkeleton(
+                          key: const ValueKey('home_hero_skeleton'),
+                          topSafePadding: context.contentTopPadding,
+                          horizontalGutter: hPad,
+                        ),
                 ),
                 const SliverToBoxAdapter(child: SizedBox(height: 10)),
               ],
 
-              // Quick 1-tap Category Chips Bar
+              // Quick 1-tap Category Chips Bar (with matching height skeleton)
               if (_categories.length > 1)
                 SliverToBoxAdapter(
                   child: Padding(
@@ -1237,6 +1245,33 @@ class _LibraryViewState extends ConsumerState<LibraryView>
                       ),
                     ),
                   ),
+                )
+              else if (!isLiveTvMode && isHomeLoading)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: isDesktop ? 16 : 12),
+                    child: SizedBox(
+                      height: isDesktop ? 40 : 36,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        physics: const NeverScrollableScrollPhysics(),
+                        padding: EdgeInsets.symmetric(horizontal: hPad),
+                        itemCount: 5,
+                        separatorBuilder: (_, __) =>
+                            SizedBox(width: isDesktop ? 10 : 8),
+                        itemBuilder: (context, index) {
+                          const widths = [64.0, 88.0, 102.0, 74.0, 82.0];
+                          return Container(
+                            width: widths[index],
+                            decoration: ShapeDecoration(
+                              shape: AppShape.full,
+                              color: SurfaceLevel.card.colorOf(colorScheme),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
                 ),
 
               // Continue Watching section (Movies/Series mode only)
@@ -1247,9 +1282,51 @@ class _LibraryViewState extends ConsumerState<LibraryView>
                   cardWidth: isDesktop ? cardWidth : 130.0,
                 ),
 
-              if (_loadingCatalog ||
-                  _loadingCategories ||
-                  (_items.isEmpty && _error == null && isInitialDbSyncing))
+              if (isHomeLoading) ...[
+                if (!isLiveTvMode)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              isDesktop ? hPad : 20,
+                              6,
+                              isDesktop ? hPad : 20,
+                              12,
+                            ),
+                            child: Container(
+                              width: 96,
+                              height: 18,
+                              decoration: ShapeDecoration(
+                                shape: AppShape.full,
+                                color: SurfaceLevel.card.colorOf(colorScheme),
+                              ),
+                            ),
+                          ),
+                          SizedBox(
+                            height: isDesktop ? posterHeight + 12 : 238,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              physics: const NeverScrollableScrollPhysics(),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: isDesktop ? hPad : 20,
+                              ),
+                              itemCount: isDesktop ? metrics.columns : 4,
+                              separatorBuilder: (_, __) =>
+                                  SizedBox(width: isDesktop ? metrics.spacing : 12),
+                              itemBuilder: (_, __) => SizedBox(
+                                width: isDesktop ? cardWidth : 136,
+                                child: const SkeletonMediaCard(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 SliverPadding(
                   padding: EdgeInsets.only(
                     left: hPad,
@@ -1263,7 +1340,8 @@ class _LibraryViewState extends ConsumerState<LibraryView>
                       childCount: metrics.columns * 2,
                     ),
                   ),
-                )
+                ),
+              ]
               else if (_items.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
@@ -1498,41 +1576,44 @@ class _LibraryViewState extends ConsumerState<LibraryView>
                 (activeModeIds.isEmpty || activeModeIds.contains(s.pluginId)),
           )),
     );
-    final showLoadingOnly = _loadingCategories && !hasContinueWatching;
+    final isHomeLoading = _loadingCatalog ||
+        _loadingCategories ||
+        (_items.isEmpty && _error == null && isInitialDbSyncing);
     final showErrorOnly =
         _error != null && _categories.isEmpty && !hasContinueWatching;
-    final showHero = !isLiveTvMode &&
-        !showLoadingOnly &&
+    final showHeroContent =
+        !isLiveTvMode && !isHomeLoading && !showErrorOnly && _items.isNotEmpty;
+    final showHeroSkeleton = !isLiveTvMode &&
+        isHomeLoading &&
         !showErrorOnly &&
-        !_loadingCatalog &&
-        _items.isNotEmpty;
+        _items.isEmpty &&
+        _error == null;
+    final hasHeroSlot = showHeroContent || showHeroSkeleton;
 
-    final bodyContent = showLoadingOnly
-        ? const Center(child: CircularProgressIndicator())
-        : showErrorOnly
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(_error!, textAlign: TextAlign.center),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: _loadCategories,
-                        child: const Text('Retry'),
-                      ),
-                    ],
+    final bodyContent = showErrorOnly
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(_error!, textAlign: TextAlign.center),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: _loadCategories,
+                    child: const Text('Retry'),
                   ),
-                ),
-              )
-            : _buildMediaGrid(
-                context,
-                hasContinueWatching,
-                colorScheme,
-                isLiveTvMode,
-                isInitialDbSyncing,
-              );
+                ],
+              ),
+            ),
+          )
+        : _buildMediaGrid(
+            context,
+            hasContinueWatching,
+            colorScheme,
+            isLiveTvMode,
+            isHomeLoading,
+          );
 
     return CommonScaffold(
       titleWidget: Row(
@@ -1602,7 +1683,7 @@ class _LibraryViewState extends ConsumerState<LibraryView>
           onPressed: _refreshHome,
         ),
       ],
-      body: showHero
+      body: hasHeroSlot
           ? bodyContent
           : Padding(
               padding: EdgeInsets.only(top: context.contentTopPadding),

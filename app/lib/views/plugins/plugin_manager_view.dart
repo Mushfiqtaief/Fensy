@@ -38,7 +38,7 @@ class _PluginManagerViewState extends ConsumerState<PluginManagerView> {
       ),
     );
     await ref.read(remoteConfigSyncProvider.notifier).syncNow(force: true);
-    await syncNotifier.syncAll(manager.sources, force: true);
+    await syncNotifier.syncAll(manager.enabledSources, force: true);
     if (mounted) {
       setState(() {});
     }
@@ -47,7 +47,8 @@ class _PluginManagerViewState extends ConsumerState<PluginManagerView> {
   @override
   Widget build(BuildContext context) {
     final manager = ref.watch(pluginManagerProvider);
-    final activeSource = ref.watch(activeSourceProvider);
+    ref.watch(categoryPrimaryIdsProvider);
+    ref.watch(enabledPluginIdsProvider);
     final syncStates = ref.watch(pluginSyncProvider);
     final syncNotifier = ref.read(pluginSyncProvider.notifier);
     final remoteSync = ref.watch(remoteConfigSyncProvider);
@@ -180,7 +181,9 @@ class _PluginManagerViewState extends ConsumerState<PluginManagerView> {
                   _buildPluginCard(
                     context: context,
                     source: source,
-                    isSelected: source.manifest.id == activeSource?.manifest.id,
+                    isSelected: manager.isPrimaryInCategory(source.manifest.id),
+                    canSetPrimary: !manager.isPrimaryInCategory(source.manifest.id) &&
+                        manager.sourcesForCategory(isLiveTv: source.manifest.isLiveTv).length > 1,
                     syncState: syncStates[source.manifest.id] ?? syncNotifier.getState(source.manifest.id),
                     syncNotifier: syncNotifier,
                     manager: manager,
@@ -250,6 +253,7 @@ class _PluginManagerViewState extends ConsumerState<PluginManagerView> {
     required BuildContext context,
     required ContentSource source,
     required bool isSelected,
+    required bool canSetPrimary,
     required PluginSyncState syncState,
     required PluginSyncService syncNotifier,
     required PluginManager manager,
@@ -258,6 +262,32 @@ class _PluginManagerViewState extends ConsumerState<PluginManagerView> {
     final manifest = source.manifest;
     final hasDbConfig = manifest.database?.enabled == true;
     final isSyncing = syncState.isSyncing;
+    final menuItems = <CommonPopupMenuItem>[
+      if (hasDbConfig)
+        CommonPopupMenuItem(
+          glyph: isSyncing ? AppGlyphs.close : AppGlyphs.cloudSync,
+          label: isSyncing ? 'Cancel Sync' : 'Sync Database',
+          onPressed: () {
+            if (isSyncing) {
+              syncNotifier.cancelSync(manifest.id);
+            } else {
+              unawaited(syncNotifier.enqueueSync(manifest, force: true));
+            }
+          },
+        ),
+      if (canSetPrimary)
+        CommonPopupMenuItem(
+          glyph: AppGlyphs.check,
+          label: 'Set as Primary',
+          onPressed: () {
+            ref.read(primarySourceProvider.notifier).setPrimary(manifest.id);
+            ref.read(activeSourceProvider.notifier).state =
+                ref.read(modePrimarySourceProvider);
+            unawaited(syncNotifier.handleActivePluginSwitched(manifest.id));
+            setState(() {});
+          },
+        ),
+    ];
 
     return Container(
       decoration: ShapeDecoration(
@@ -319,45 +349,23 @@ class _PluginManagerViewState extends ConsumerState<PluginManagerView> {
             onChanged: (val) {
               ref.read(enabledPluginIdsProvider.notifier).setEnabled(manifest.id, val);
               ref.read(primarySourceProvider.notifier).refresh();
-              ref.read(activeSourceProvider.notifier).state = manager.activeSource;
+              ref.read(activeSourceProvider.notifier).state =
+                  ref.read(modePrimarySourceProvider);
               unawaited(syncNotifier.handlePluginEnabledChanged(manifest.id, enabled: val));
               setState(() {});
             },
           ),
-          const SizedBox(width: 4),
-          CommonPopupBox(
-            targetBuilder: (open) => IconButton(
-              icon: const Icon(Icons.more_vert, size: 20),
-              tooltip: 'Plugin Options',
-              onPressed: open,
+          if (menuItems.isNotEmpty) ...[
+            const SizedBox(width: 4),
+            CommonPopupBox(
+              targetBuilder: (open) => IconButton(
+                icon: const Icon(Icons.more_vert, size: 20),
+                tooltip: 'Plugin Options',
+                onPressed: open,
+              ),
+              popupBuilder: (_) => CommonPopupMenu(items: menuItems),
             ),
-            popupBuilder: (_) => CommonPopupMenu(items: [
-              if (hasDbConfig)
-                CommonPopupMenuItem(
-                  glyph: isSyncing ? AppGlyphs.close : AppGlyphs.cloudSync,
-                  label: isSyncing ? 'Cancel Sync' : 'Sync Database',
-                  onPressed: () {
-                    if (isSyncing) {
-                      syncNotifier.cancelSync(manifest.id);
-                    } else {
-                      syncNotifier.syncDatabase(manifest, force: true);
-                    }
-                  },
-                ),
-              if (!isSelected)
-                CommonPopupMenuItem(
-                  glyph: AppGlyphs.check,
-                  label: 'Set as Primary',
-                  onPressed: () {
-                    manager.setPrimarySource(manifest.id);
-                    ref.read(primarySourceProvider.notifier).setPrimary(manifest.id);
-                    ref.read(activeSourceProvider.notifier).state = source;
-                    syncNotifier.handleActivePluginSwitched(manifest.id);
-                    setState(() {});
-                  },
-                ),
-            ]),
-          ),
+          ],
         ],
       ),
      );

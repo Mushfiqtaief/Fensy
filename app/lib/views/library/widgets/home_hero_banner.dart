@@ -24,6 +24,16 @@ class HomeHeroBanner extends ConsumerStatefulWidget {
     this.horizontalGutter = 28,
   });
 
+  static double computeHeight({
+    required double maxWidth,
+    required double screenHeight,
+  }) {
+    final isDesktop = maxWidth >= 720;
+    return isDesktop
+        ? (maxWidth * 0.21).clamp(420.0, 480.0)
+        : (screenHeight * 0.56).clamp(400.0, 510.0);
+  }
+
   final List<MediaItem> items;
   final ValueChanged<MediaItem> onPlay;
   final double topSafePadding;
@@ -88,9 +98,10 @@ class _HomeHeroBannerState extends ConsumerState<HomeHeroBanner> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isDesktop = constraints.maxWidth >= 720;
-        final heroHeight = isDesktop
-            ? (constraints.maxWidth * 0.21).clamp(420.0, 480.0)
-            : (screenHeight * 0.56).clamp(400.0, 510.0);
+        final heroHeight = HomeHeroBanner.computeHeight(
+          maxWidth: constraints.maxWidth,
+          screenHeight: screenHeight,
+        );
         final activeIndex = _currentPage.clamp(0, widget.items.length - 1);
         final arrowInset = 12.0;
         final arrowTop = widget.topSafePadding +
@@ -1124,4 +1135,238 @@ class _InfoChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Exact-height placeholder matching [HomeHeroBanner] so content below
+/// (category chips, Continue Watching, Popular) does not shift when items load.
+class HomeHeroBannerSkeleton extends StatefulWidget {
+  const HomeHeroBannerSkeleton({
+    super.key,
+    this.topSafePadding = 0,
+    this.horizontalGutter = 28,
+  });
+
+  final double topSafePadding;
+  final double horizontalGutter;
+
+  @override
+  State<HomeHeroBannerSkeleton> createState() => _HomeHeroBannerSkeletonState();
+}
+
+class _HomeHeroBannerSkeletonState extends State<HomeHeroBannerSkeleton>
+    with SingleTickerProviderStateMixin {
+  static const _period = Duration(milliseconds: 1600);
+
+  late final AnimationController _controller;
+  late final Animation<double> _opacity = _controller.drive(const _HeroPulse());
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: _period,
+      value: (DateTime.now().millisecondsSinceEpoch % _period.inMilliseconds) /
+          _period.inMilliseconds,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (context.disableAnimations) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Widget _bar({
+    required double width,
+    required double height,
+    required Color color,
+    OutlinedBorder shape = AppShape.full,
+  }) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: ShapeDecoration(
+        shape: shape,
+        color: color,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final pageColor = SurfaceLevel.page.colorOf(colorScheme);
+    final baseColor = SurfaceLevel.card.colorOf(colorScheme);
+    final blockColor = SurfaceLevel.block.colorOf(colorScheme);
+    final insetColor = SurfaceLevel.inset.colorOf(colorScheme);
+    final screenHeight = MediaQuery.sizeOf(context).height;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isDesktop = constraints.maxWidth >= 720;
+        final heroHeight = HomeHeroBanner.computeHeight(
+          maxWidth: constraints.maxWidth,
+          screenHeight: screenHeight,
+        );
+        final hPad = isDesktop ? widget.horizontalGutter : 16.0;
+
+        final foreground = Padding(
+          padding: EdgeInsets.fromLTRB(
+            hPad,
+            widget.topSafePadding + (isDesktop ? 24 : 16),
+            hPad,
+            24,
+          ),
+          child: Align(
+            alignment: Alignment.bottomLeft,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          _bar(
+                            width: isDesktop ? 56 : 52,
+                            height: isDesktop ? 56 : 52,
+                            color: insetColor,
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _bar(
+                                  width: isDesktop ? 280 : 190,
+                                  height: isDesktop ? 24 : 20,
+                                  color: insetColor,
+                                  shape: AppShape.sm,
+                                ),
+                                const SizedBox(height: 8),
+                                _bar(
+                                  width: isDesktop ? 190 : 140,
+                                  height: 18,
+                                  color: blockColor,
+                                  shape: AppShape.sm,
+                                ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    _bar(
+                                      width: 44,
+                                      height: 18,
+                                      color: insetColor,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    _bar(
+                                      width: 112,
+                                      height: 12,
+                                      color: blockColor,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      _bar(
+                        width: isDesktop ? 420 : 250,
+                        height: 12,
+                        color: blockColor,
+                      ),
+                      const SizedBox(height: 8),
+                      _bar(
+                        width: isDesktop ? 310 : 185,
+                        height: 12,
+                        color: blockColor,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _bar(width: 42, height: 42, color: insetColor),
+                    const SizedBox(height: 10),
+                    _bar(width: 42, height: 42, color: insetColor),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+
+        return ExcludeSemantics(
+          child: SizedBox(
+            height: heroHeight,
+            width: double.infinity,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ColoredBox(color: baseColor),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        blockColor.withValues(alpha: 0.45),
+                        pageColor.withValues(alpha: 0.25),
+                        pageColor,
+                      ],
+                      stops: const [0.0, 0.62, 1.0],
+                    ),
+                  ),
+                ),
+                context.disableAnimations
+                    ? foreground
+                    : FadeTransition(opacity: _opacity, child: foreground),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 6,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _bar(width: 18, height: 5, color: insetColor),
+                      const SizedBox(width: 6),
+                      _bar(width: 6, height: 5, color: blockColor),
+                      const SizedBox(width: 6),
+                      _bar(width: 6, height: 5, color: blockColor),
+                      const SizedBox(width: 6),
+                      _bar(width: 6, height: 5, color: blockColor),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _HeroPulse extends Animatable<double> {
+  const _HeroPulse();
+
+  @override
+  double transform(double t) => 0.68 + 0.32 * math.cos(2 * math.pi * t);
 }

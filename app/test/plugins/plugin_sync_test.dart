@@ -473,5 +473,114 @@ database:
       await service.syncAllEnabledDatabases(awaitCompletion: true, force: true);
       expect(attempts, equals(2));
     });
+
+    test('LIVETV portal plugin never mounts SQLite or starts self-indexing',
+        () async {
+      final tmp = Directory.systemTemp.createTempSync('fensy_sync_live_test');
+      AppPaths.setCustomRootDir(tmp.path);
+      addTearDown(() {
+        try {
+          tmp.deleteSync(recursive: true);
+        } catch (_) {}
+      });
+
+      final liveSrc = YamlSourceEngine.fromYamlString('''
+id: livetv.portal
+name: BD Live TV
+version: 1.0.0
+category: LIVETV
+type: html-live
+base_url: http://livetv.local
+''');
+      PluginManager.instance.registerSource(liveSrc);
+      addTearDown(() => PluginManager.instance.deletePlugin('livetv.portal'));
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final service = container.read(pluginSyncProvider.notifier);
+      await service.ensureInitialized();
+      await service.handlePluginImported(liveSrc);
+      await service.handleActivePluginSwitched('livetv.portal');
+
+      final st = service.getState('livetv.portal');
+      expect(st.status, equals(PluginSyncStatus.idle));
+      expect(st.message, equals('Live TV Portal Mode'));
+      expect(
+        container.read(localIndexServiceProvider).getDbPath('livetv.portal'),
+        isNull,
+      );
+    });
+
+    test('cancelSync removes queued jobs and resets state cleanly', () async {
+      final tmp = Directory.systemTemp.createTempSync('fensy_sync_cancel_test');
+      AppPaths.setCustomRootDir(tmp.path);
+      addTearDown(() {
+        try {
+          tmp.deleteSync(recursive: true);
+        } catch (_) {}
+      });
+
+      final gate = Completer<void>();
+      final dio = Dio();
+      dio.httpClientAdapter = _RecordingAdapter((options) async {
+        if (options.uri.path == '/first') {
+          await gate.future;
+        }
+        return ResponseBody.fromString('not-sqlite', 500);
+      });
+
+      final first = YamlSourceEngine.fromYamlString('''
+id: bdix.first
+name: First
+version: 1.0.0
+base_url: http://first.local
+database:
+  enabled: true
+  url: https://example.com/first
+  filename: first.db
+''');
+      final second = YamlSourceEngine.fromYamlString('''
+id: bdix.second
+name: Second
+version: 1.0.0
+base_url: http://second.local
+database:
+  enabled: true
+  url: https://example.com/second
+  filename: second.db
+''');
+      PluginManager.instance.registerSource(first);
+      PluginManager.instance.registerSource(second);
+      addTearDown(() async {
+        await PluginManager.instance.deletePlugin('bdix.first');
+        await PluginManager.instance.deletePlugin('bdix.second');
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          pluginSyncProvider.overrideWith(
+            (ref) => PluginSyncService(customDio: dio, ref: ref),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final service = container.read(pluginSyncProvider.notifier);
+      await service.ensureInitialized();
+
+      final f1 = service.enqueueSync(first.manifest, priority: 0, force: true);
+      final f2 = service.enqueueSync(second.manifest, priority: 1, force: true);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      // Cancel second while first is blocking the queue.
+      service.cancelSync('bdix.second');
+      await f2.timeout(const Duration(seconds: 2));
+      expect(service.getState('bdix.second').status, equals(PluginSyncStatus.idle));
+
+      // Unblock first and let queue drain.
+      gate.complete();
+      await f1;
+    });
   });
 }

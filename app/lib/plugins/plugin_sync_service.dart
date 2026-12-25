@@ -105,6 +105,16 @@ class PluginSyncService extends StateNotifier<Map<String, PluginSyncState>> {
   int _autoSyncIntervalHours = 6;
   bool _isDisposed = false;
 
+  bool _isLiveSource(SourceManifest manifest) =>
+      manifest.isLiveTv || manifest.type.trim().toLowerCase() == 'html-live';
+
+  Future<void> enqueueSync(
+    SourceManifest manifest, {
+    int? priority,
+    bool force = false,
+  }) =>
+      _enqueueSyncJob(manifest, priority: priority, force: force);
+
   Future<void> ensureInitialized() => _initFuture ?? Future.value();
 
   Map<String, String> _authHeadersForUrl(String url) {
@@ -507,9 +517,14 @@ class PluginSyncService extends StateNotifier<Map<String, PluginSyncState>> {
         final pluginId = s.manifest.id;
         final isEnabled = PluginManager.instance.isPluginEnabled(pluginId);
 
+        if (_inFlightSyncs.containsKey(pluginId) &&
+            state[pluginId]?.isSyncing == true) {
+          newStates[pluginId] = state[pluginId]!;
+          continue;
+        }
+
         if (dbConfig == null || !dbConfig.enabled || dbConfig.url.isEmpty) {
-          final isLiveSource = s.manifest.isLiveTv ||
-              s.manifest.type.trim().toLowerCase() == 'html-live';
+          final isLiveSource = _isLiveSource(s.manifest);
           final safeFilename = (dbConfig != null && dbConfig.filename.isNotEmpty)
               ? p.basename(dbConfig.filename)
               : '$pluginId.db';
@@ -873,6 +888,7 @@ class PluginSyncService extends StateNotifier<Map<String, PluginSyncState>> {
                   e.type == DioExceptionType.sendTimeout ||
                   e.type == DioExceptionType.connectionError);
           if (isOfflineOrTimeout) {
+            _recordFailureBackoff(pluginId);
             AppLogger.warn(
               'PluginSync',
               'Offline/timeout checking checksum for ${manifest.name}; keeping existing local DB.',
@@ -1229,8 +1245,32 @@ class PluginSyncService extends StateNotifier<Map<String, PluginSyncState>> {
   }
 
   void cancelSync(String pluginId) {
-    _cancelTokens[pluginId]?.cancel('User cancelled');
-    _cancelTokens.remove(pluginId);
+    final removedJobs = _queue
+        .where((j) => j.manifest.id == pluginId)
+        .toList();
+    if (removedJobs.isNotEmpty) {
+      _queue.removeWhere((j) => j.manifest.id == pluginId);
+      for (final job in removedJobs) {
+        job.completeAll();
+      }
+    }
+    final activeToken = _cancelTokens.remove(pluginId);
+    if (activeToken != null) {
+      activeToken.cancel('User cancelled');
+      return;
+    }
+    if (removedJobs.isNotEmpty) {
+      final current = getState(pluginId);
+      _updateState(
+        pluginId,
+        current.copyWith(
+          status: current.hasDatabase
+              ? PluginSyncStatus.synced
+              : PluginSyncStatus.idle,
+          message: current.hasDatabase ? 'Offline Database Ready' : 'Sync cancelled',
+        ),
+      );
+    }
   }
 
   Future<void> clearDatabase(String pluginId, String? filename) async {
@@ -1289,9 +1329,14 @@ class PluginSyncService extends StateNotifier<Map<String, PluginSyncState>> {
   Future<void> syncAll(
     List<ContentSource> sources, {
     bool force = false,
+    bool onlyEnabled = true,
   }) async {
     final futures = <Future<void>>[];
     for (final s in sources) {
+      if (onlyEnabled &&
+          !PluginManager.instance.isPluginEnabled(s.manifest.id)) {
+        continue;
+      }
       if (s.manifest.database?.enabled == true) {
         futures.add(_enqueueSyncJob(s.manifest, force: force, pump: false));
       }
@@ -1308,6 +1353,18 @@ class PluginSyncService extends StateNotifier<Map<String, PluginSyncState>> {
     final dbConfig = manifest.database;
     final pluginId = manifest.id;
 
+    if (_isLiveSource(manifest)) {
+      _updateState(
+        pluginId,
+        PluginSyncState(
+          pluginId: pluginId,
+          status: PluginSyncStatus.idle,
+          message: 'Live TV Portal Mode',
+        ),
+      );
+      return;
+    }
+
     if (dbConfig != null && dbConfig.enabled && dbConfig.url.isNotEmpty) {
       _updateState(
         pluginId,
@@ -1317,7 +1374,7 @@ class PluginSyncService extends StateNotifier<Map<String, PluginSyncState>> {
           message: 'Starting database download...',
         ),
       );
-      unawaited(syncDatabase(manifest));
+      unawaited(_enqueueSyncJob(manifest));
     } else {
       final dbDir = await AppPaths.databasesDir;
       final resolved = await _resolveLocalPathForPlugin(manifest, dbDir);
@@ -1370,6 +1427,21 @@ class PluginSyncService extends StateNotifier<Map<String, PluginSyncState>> {
   }) async {
     final newManifest = newSource.manifest;
     final pluginId = newManifest.id;
+    if (_isLiveSource(newManifest)) {
+      cancelSync(pluginId);
+      _ref?.read(localIndexBuildProvider.notifier).cancelBuild(pluginId);
+      await _ref?.read(localIndexServiceProvider).unmountPlugin(pluginId);
+      _updateState(
+        pluginId,
+        PluginSyncState(
+          pluginId: pluginId,
+          status: PluginSyncStatus.idle,
+          message: 'Live TV Portal Mode',
+        ),
+      );
+      return;
+    }
+
     final oldDb = oldManifest?.database;
     final newDb = newManifest.database;
 
@@ -1378,7 +1450,7 @@ class PluginSyncService extends StateNotifier<Map<String, PluginSyncState>> {
 
     if (!oldHasCloudDb && newHasCloudDb) {
       _ref?.read(localIndexBuildProvider.notifier).cancelBuild(pluginId);
-      unawaited(syncDatabase(newManifest, force: true));
+      unawaited(_enqueueSyncJob(newManifest, force: true));
     } else if (oldHasCloudDb && !newHasCloudDb) {
       cancelSync(pluginId);
       _updateState(
@@ -1406,7 +1478,7 @@ class PluginSyncService extends StateNotifier<Map<String, PluginSyncState>> {
       if (oldDb.url != newDb.url || oldDb.filename != newDb.filename) {
         cancelSync(pluginId);
         // If checksum still matches remote after an admin DB rename, smart sync skips re-download!
-        unawaited(syncDatabase(newManifest, force: false));
+        unawaited(_enqueueSyncJob(newManifest, force: false));
       }
     }
   }
@@ -1430,6 +1502,18 @@ class PluginSyncService extends StateNotifier<Map<String, PluginSyncState>> {
     final source = PluginManager.instance.getSource(sourceId);
     if (source == null) return;
 
+    if (_isLiveSource(source.manifest)) {
+      _updateState(
+        sourceId,
+        PluginSyncState(
+          pluginId: sourceId,
+          status: PluginSyncStatus.idle,
+          message: 'Live TV Portal Mode',
+        ),
+      );
+      return;
+    }
+
     final localIndex = _ref?.read(localIndexServiceProvider);
     if (localIndex != null) {
       await localIndex.mountPlugin(
@@ -1442,7 +1526,7 @@ class PluginSyncService extends StateNotifier<Map<String, PluginSyncState>> {
     if (dbConfig != null && dbConfig.enabled && dbConfig.url.isNotEmpty) {
       final state = getState(sourceId);
       if (!state.hasDatabase && !state.isSyncing) {
-        unawaited(syncDatabase(source.manifest));
+        unawaited(_enqueueSyncJob(source.manifest));
       }
     } else {
       final dbDir = await AppPaths.databasesDir;

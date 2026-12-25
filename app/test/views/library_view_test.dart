@@ -415,4 +415,95 @@ void main() {
     expect((gridCardSize.width - suggestedCardSize.width).abs(), lessThan(1.0));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+      'LibraryView reserves exact hero and category heights during initial load (0px shift for Continue Watching)',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(414, 899);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final catalogCompleter = Completer<List<MediaItem>>();
+    final asyncPlugin = _FakeContentSource(
+      manifest: const SourceManifest(
+        id: 'plugin.async',
+        name: 'Async Plugin',
+        baseUrl: 'https://async.example.com',
+      ),
+      onGetCategories: () async => const [
+        CategoryItem(id: 'cat-movies', name: 'Movies'),
+        CategoryItem(id: 'cat-series', name: 'Series'),
+      ],
+      onGetCatalog: (categoryId, page) => catalogCompleter.future,
+    );
+
+    final container = ProviderContainer(
+      overrides: [
+        activeSourceProvider.overrideWith((ref) => asyncPlugin),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(watchHistoryProvider.notifier).updateProgress(
+          id: 'cw-1',
+          title: 'Ratham (2023)',
+          streamUrl: 'http://example.com/ratham.mkv',
+          position: const Duration(minutes: 40),
+          duration: const Duration(minutes: 68),
+        );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            AppUiLocalizations.delegate,
+            DefaultMaterialLocalizations.delegate,
+            DefaultWidgetsLocalizations.delegate,
+          ],
+          builder: (context, child) => ViewScope(
+            size: const Size(414, 899),
+            isMobile: true,
+            child: MeasureScope(
+              measure: Measure.of(context, 1.0),
+              child: child!,
+            ),
+          ),
+          home: const LibraryView(),
+        ),
+      ),
+    );
+
+    // Advance past async category load while catalog is still pending.
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('home_hero_skeleton')), findsOneWidget);
+    expect(find.text('Continue Watching'), findsOneWidget);
+    final loadingY = tester.getTopLeft(find.text('Continue Watching')).dy;
+
+    // Now resolve the catalog items and settle.
+    catalogCompleter.complete(
+      List<MediaItem>.generate(
+        14,
+        (i) => MediaItem(
+          id: 'loaded-$i',
+          title: 'Loaded Title $i',
+          type: MediaType.movie,
+          year: '2026',
+          quality: '1080p',
+          rating: 7.5,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('home_hero_banner')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home_hero_skeleton')), findsNothing);
+    final loadedY = tester.getTopLeft(find.text('Continue Watching')).dy;
+
+    expect((loadedY - loadingY).abs(), lessThan(1.0));
+  });
 }

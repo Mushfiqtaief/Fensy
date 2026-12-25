@@ -385,18 +385,22 @@ class RemoteConfigSyncNotifier extends StateNotifier<RemoteConfigSyncState> {
       if (!mounted) return;
 
       if (pluginsChanged) {
+        _ref.read(installedSourcesProvider.notifier).state =
+            PluginManager.instance.sources;
         _ref.read(enabledPluginIdsProvider.notifier).refresh();
         _ref.read(primarySourceProvider.notifier).refresh();
         _ref.read(activeSourceProvider.notifier).state =
-            PluginManager.instance.activeSource;
+            _ref.read(modePrimarySourceProvider);
         await pluginSyncNotifier.reinitializeAfterRemoteSync(
           awaitInitialDownloads: false,
         );
       }
 
-      // Non-blocking background handoff: only downloads missing or due DBs
-      // (or forced when pushed live over QUIC).
-      pluginSyncNotifier.scheduleBackgroundSync(force: triggerDbSync);
+      // Non-blocking background handoff: avoid double-enqueueing right after
+      // reinitializeAfterRemoteSync unless a live push explicitly forced sync.
+      if (triggerDbSync || !pluginsChanged) {
+        pluginSyncNotifier.scheduleBackgroundSync(force: triggerDbSync);
+      }
 
       if (!AppPaths.isTestEnvironment) {
         final localIndex = _ref.read(localIndexServiceProvider);
